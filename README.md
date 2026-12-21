@@ -21,7 +21,7 @@ Este repositorio guarda **la idea original completa** (junio 2025) tal como Rica
 
 **Ya hay borrador para revisar.** [Borrador](https://universidad.capitaltorreon.com/proyecto-1/borrador/): cuántos estudiantes caben y qué lo limita, mapa de la ciudad, modelo 3D con personas, carreras y precios, dinero con dos inversionistas y las diez cosas del fideicomiso. [Preguntas](https://universidad.capitaltorreon.com/proyecto-1/preguntas/): lo que falta saber, se contesta en la misma página y se guarda solo. También son privados.
 
-**Ya hay propuesta de trato.** [El trato](https://universidad.capitaltorreon.com/proyecto-1/sociedad/): qué pone y qué gana cada parte, con condiciones que se mueven. Solo lo abre Ricardo.
+**Ya hay propuesta de trato.** [El trato](https://universidad.capitaltorreon.com/proyecto-1/sociedad/): qué pone y qué gana cada parte, con condiciones que se mueven. Es privado.
 
 ---
 
