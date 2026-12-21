@@ -1,0 +1,16 @@
+// RLR · npm run prueba — revisa el modelo con un caso inventado y, si está en esta máquina, con el expediente
+import { credito, corrida, metaPara, cupo, mensualidad, tir } from '../src/modelo.js';
+import { existsSync, readFileSync } from 'node:fs';
+import assert from 'node:assert';
+assert(Math.abs(mensualidad(1e6, 0.12, 1) - 88848.79) < 0.01);
+assert(Math.abs(tir([-100, 60, 60]) - 0.13066) < 1e-4);
+const S = { precioUSD: 1e6, tc: 20, enganche: 0.2, tasa: 0.1, anios: 10, colegiatura: 5000, margen: 0.3, mesesCobro: 12, renta: 0, cierre: 0.05, pisoM2: 1000, pisosLibres: 2, obraNueva: 15000, cupo: { aulas: 0.55, m2Alumno: 1.8, turnos: 2, ocupacion: 0.85 }, remodelaCosto: 5000, equipo: 1e6, variable: 0.25, aumento: 0.04, parte: 0.7 };
+const c = credito(S); let s = c.prestamo; for (let k = 0; k < 120; k++) s = s * (1 + S.tasa / 12) - c.pago;
+assert(Math.abs(s) < 1, 'el crédito termina en cero');
+assert(c.alumnos * c.porAlumno >= c.pago && (c.alumnos - 1) * c.porAlumno < c.pago);
+assert.equal(cupo(1000, S.cupo).lugares, 305);
+const r = corrida(S, 1000); assert(r.filas[9].saldo < 1 && r.capital >= r.inicial);
+const f = r.filas[4]; assert(Math.abs(f.operacion / f.ingreso - S.margen) < 1e-9, 'al llegar a la meta el margen es el pedido');
+const m = metaPara(S, 0.2); assert(corrida(S, m).tirInversionista >= 0.2 && corrida(S, m - 10).tirInversionista < 0.2);
+if (existsSync('privado/datos.json')) { const P = JSON.parse(readFileSync('privado/datos.json')).supuestos, q = metaPara(P, 0.2); console.log('expediente:', credito(P).alumnos, 'pagan el crédito;', q, 'dan 20 %; capital', (corrida(P, q).capital / 1e6).toFixed(1), 'M'); }
+console.log('modelo ✓');

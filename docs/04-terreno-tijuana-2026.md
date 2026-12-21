@@ -19,3 +19,9 @@ El documento de 2025 planteaba el campus en el **Hipódromo Agua Caliente** (ter
 - [ ] Dueño actual y contacto
 - [ ] Distancia a Swiss Academy
 - [ ] Fotos del terreno
+
+
+## Avance del 20 de diciembre de 2026
+Ya se capturaron dirección, superficies, precio, avalúo, fotos y ocupantes. Son datos confidenciales: están en el [expediente del Proyecto 1](https://universidad.capitaltorreon.com/proyecto-1), con Login, y no en este repositorio.
+
+Siguen pendientes: escritura y folio real, certificado de libertad de gravamen, contratos de renta, uso de suelo y dictamen estructural.

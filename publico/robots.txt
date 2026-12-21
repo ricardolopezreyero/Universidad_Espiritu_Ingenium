@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Sitemap: https://universidad.capitaltorreon.com/sitemap.xml

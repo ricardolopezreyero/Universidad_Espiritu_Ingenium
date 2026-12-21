@@ -11,6 +11,7 @@
 | 7-oct-2025 | Subcuenta eliminada; el proyecto queda en pausa. La tarea de Notion queda "Archivada" | Correo / Notion |
 | 12-ene-2026 | Los archivos se mueven a la carpeta de proyectos pasados en Dropbox | Dropbox |
 | 15-dic-2026 | Ricardo retoma el proyecto: encontró terreno con licencia de universidad y colegio en Tijuana. Se crea este repositorio | Ricardo |
+| 20-dic-2026 | Primera versión de universidad.capitaltorreon.com: home con el objetivo y Proyecto 1 (números, cupo, 3D, terreno, mercado y riesgos), privado con Login | Ricardo |
 
 ## Imágenes
 | Archivo | Qué es |

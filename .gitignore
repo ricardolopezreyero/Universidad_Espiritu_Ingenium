@@ -1,0 +1,5 @@
+node_modules/
+.wrangler/
+.dev.vars
+# RLR · expediente confidencial: vive en KV, nunca en este repo público
+privado/

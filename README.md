@@ -1,5 +1,7 @@
 # Universidad Espíritu Ingenium (UEI)
 
+**Ver en vivo: [universidad.capitaltorreon.com](https://universidad.capitaltorreon.com)**
+
 > *"Formamos mentes brillantes, corazones conscientes y manos transformadoras."*
 
 <img src="imagenes/01-campus-tres-torres.png" width="720" alt="Campus de tres torres de Universidad Espíritu Ingenium" />
@@ -15,7 +17,7 @@ Este repositorio guarda **la idea original completa** (junio 2025) tal como Rica
 
 **Ya hay terreno.** Ricardo encontró un terreno en Tijuana **con licencia de universidad y de colegio**, cerca de **Swiss Academy** (cliente de SuperLeads). Detalle en [`docs/04-terreno-tijuana-2026.md`](docs/04-terreno-tijuana-2026.md).
 
-Siguiente etapa: empezar a programar (sitio y sistemas) sobre esta base.
+**Ya hay página.** El home cuenta el objetivo. El [Proyecto 1](https://universidad.capitaltorreon.com/proyecto-1) analiza la primera propiedad: cuántos estudiantes la pagan, cuántos caben, modelo 3D, terreno medido, mercado, inversionista y riesgos. Es privado y se abre con Login.
 
 ---
 
@@ -94,6 +96,15 @@ Siguiente etapa: empezar a programar (sitio y sistemas) sobre esta base.
 | Word, Excel e imágenes | Dropbox: `/aaaProyectos Actuales/zzz Pasados : Otros/Universidad Espíritu Ingenium/` |
 | Tarea "Espíritu Ingenium" | Notion → Tareas Generales (estatus: Archivada) |
 | Subcuenta "Universidad Espíritu Ingenium" | CRM SuperLeads (edu.superleads.mx) — creada 25-jun-2025, eliminada 7-oct-2025 |
+
+<details><summary>Cómo está hecho</summary>
+
+- `publico/`: home y cascarón del Proyecto 1. `src/modelo.js`: crédito, cupo y corrida del inversionista. `src/edificio.js`: modelo 3D.
+- `worker.js`: entrega el expediente solo con [Login de la casa](https://login.capitaltorreon.com) y correo en la lista. Para sumar personas: variable `PROYECTO_CORREOS`.
+- El expediente (precio, avalúo, fotos, geometría) **no está en este repo**: vive en KV y en la carpeta local `privado/`. Se sube con `npm run expediente`.
+- `npm run prueba` revisa el modelo · `npm run dev` abre la vista local en el puerto 8847 · `npm run desplegar` publica.
+
+</details>
 
 ---
 

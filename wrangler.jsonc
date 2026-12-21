@@ -1,0 +1,13 @@
+// RLR · Universidad Espíritu Ingenium en universidad.capitaltorreon.com — Ricardo López Reyero
+// Desplegar: npm run desplegar · Expediente (KV): npm run expediente
+{
+  "name": "universidad",
+  "account_id": "93695b987a7460c681c06ca4df901ef4",
+  "main": "worker.js",
+  "compatibility_date": "2026-06-16",
+  "assets": { "directory": "./publico", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/api/*", "/proyecto-1", "/proyecto-1/*"] },
+  "kv_namespaces": [{ "binding": "EXPEDIENTE", "id": "040bafdcacc64a9c985a6b0e480730e8" }],
+  "routes": [{ "pattern": "universidad.capitaltorreon.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}
