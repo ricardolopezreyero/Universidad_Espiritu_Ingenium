@@ -17,7 +17,9 @@ Este repositorio guarda **la idea original completa** (junio 2025) tal como Rica
 
 **Ya hay terreno.** Ricardo encontró un terreno en Tijuana **con licencia de universidad y de colegio**, cerca de **Swiss Academy** (cliente de SuperLeads). Detalle en [`docs/04-terreno-tijuana-2026.md`](docs/04-terreno-tijuana-2026.md).
 
-**Ya hay página.** El home cuenta el objetivo. El [Proyecto 1](https://universidad.capitaltorreon.com/proyecto-1) analiza la primera propiedad: cuántos estudiantes la pagan, cuántos caben, modelo 3D, terreno medido, mercado, inversionista y riesgos. Es privado y se abre con Login.
+**Ya hay página.** El home cuenta el objetivo. El [Proyecto 1](https://universidad.capitaltorreon.com/proyecto-1) analiza la primera propiedad: cuántos estudiantes la pagan, cuántos caben, modelo 3D, terreno medido, mercado, inversionista, dinero de arranque y riesgos. Es privado y se abre con Login.
+
+**Ya hay borrador para revisar.** [Borrador](https://universidad.capitaltorreon.com/proyecto-1/borrador/): la idea, el modelo 3D, los primeros supuestos y el dinero para echar a andar. [Preguntas](https://universidad.capitaltorreon.com/proyecto-1/preguntas/): lo que falta saber, se contesta en la misma página y se guarda solo. También son privados.
 
 ---
 
@@ -99,10 +101,11 @@ Este repositorio guarda **la idea original completa** (junio 2025) tal como Rica
 
 <details><summary>Cómo está hecho</summary>
 
-- `publico/`: home y cascarón del Proyecto 1. `src/modelo.js`: crédito, cupo y corrida del inversionista. `src/edificio.js`: modelo 3D.
-- `worker.js`: entrega el expediente solo con [Login de la casa](https://login.capitaltorreon.com) y correo en la lista. Para sumar personas: variable `PROYECTO_CORREOS`.
+- `publico/`: home y cascarón del Proyecto 1. `src/modelo.js`: crédito, cupo, arranque y corrida del inversionista. `src/edificio.js` y `src/canchas.js`: modelo 3D. `src/borrador.js`: borrador y preguntas.
+- `worker.js`: entrega el expediente solo con [Login de la casa](https://login.capitaltorreon.com) y correo en la lista. Dos roles: `todo` ve el expediente; `borrador` ve solo el borrador y las preguntas. Para sumar personas: `privado/acceso.json` (`{ correo: rol }`) y `npm run expediente -- --sin-fotos`.
+- Las respuestas se guardan en KV (`resp:<id>`), con sus diez versiones anteriores.
 - El expediente (precio, avalúo, fotos, geometría) **no está en este repo**: vive en KV y en la carpeta local `privado/`. Se sube con `npm run expediente`.
-- `npm run prueba` revisa el modelo · `npm run dev` abre la vista local en el puerto 8847 · `npm run desplegar` publica.
+- `npm run prueba` revisa el modelo · `npm run prueba-paginas` revisa permisos, guardado y páginas con la vista local encendida · `npm run dev` abre la vista local en el puerto 8847 · `npm run desplegar` publica.
 
 </details>
 

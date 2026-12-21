@@ -32,34 +32,60 @@ export function tir(f) {
   return (a + b) / 2;
 }
 
-// RLR · qué hay que adecuar para esa meta: primero los pisos que existen, luego obra nueva en el terreno libre
-export function obra(s, meta) {
-  const porPiso = cupo(s.pisoM2, s.cupo).alumnos, pisos = Math.min(s.pisosLibres, Math.ceil(meta / porPiso));
-  const nuevaM2 = Math.max(0, meta - porPiso * s.pisosLibres) / porPiso * s.pisoM2;
-  return { porPiso, pisos, nuevaM2, costo: pisos * s.pisoM2 * s.remodelaCosto + nuevaM2 * s.obraNueva };
+const RAMPA = [0.2, 0.45, 0.7, 0.9, 1];
+export const rampa = (y) => RAMPA[Math.min(y - 1, 4)];
+
+// RLR · obra que pide una cantidad de alumnos: primero los pisos libres, luego edificio nuevo
+export function obra(s, alumnos) {
+  const porPiso = cupo(s.pisoM2, s.cupo).alumnos, pisos = Math.min(s.pisosLibres, Math.max(1, Math.ceil(alumnos / porPiso)));
+  const nuevaM2 = (Math.max(0, alumnos - porPiso * s.pisosLibres) / porPiso) * s.pisoM2;
+  return { porPiso, pisos, nuevaM2 };
+}
+const lugaresPiso = (s) => cupo(s.pisoM2, s.cupo).lugares;
+const equipoPiso = (s) => lugaresPiso(s) * s.equipoLugar;
+
+// RLR · dinero para echar a andar, aparte de la compra: todo lo que se gasta antes del primer día de clases
+export function arranque(s, meta) {
+  const c = credito(s), primeros = Math.round(meta * rampa(1));
+  const l = {
+    instalaciones: s.pisoM2 * s.remodelaCosto + s.exteriores,
+    equipamiento: equipoPiso(s) + s.laboratorios,
+    marketing: (primeros / s.conversion) * s.costoProspecto + s.marca,
+    equipoHumano: s.nominaPrevia * s.mesesPrevios,
+    permisos: s.permisos,
+  };
+  const base = Object.values(l).reduce((a, b) => a + b, 0);
+  l.imprevistos = base * s.imprevistos;
+  l.creditoPrevio = Math.max(0, c.pago - s.renta) * s.mesesPrevios;
+  return { lineas: l, primeros, prospectos: primeros / s.conversion, total: Object.values(l).reduce((a, b) => a + b, 0) };
 }
 
-const RAMPA = [0.2, 0.45, 0.7, 0.9, 1];
 // RLR · corrida a 10 años para un solo inversionista. Al llegar a la meta, el margen es el que pide el supuesto.
 export function corrida(s, meta) {
-  const c = credito(s), anios = 10, filas = [];
-  const o = obra(s, meta), inicial = c.enganche + c.precio * s.cierre + o.costo + s.equipo;
+  const c = credito(s), a = arranque(s, meta), anios = 10, filas = [], compra = c.enganche + c.precio * s.cierre;
+  const inicial = compra + a.total;
   let saldo = c.prestamo; const i = s.tasa / 12;
+  const paga = () => { if (saldo < 0.5) return 0; const x = Math.min(c.pago, saldo * (1 + i)); saldo = saldo * (1 + i) - x; return x; };
+  for (let m = 0; m < s.mesesPrevios; m++) paga();
+  let hecho = obra(s, 1), crecer = 0;
   for (let y = 1; y <= anios; y++) {
-    const k = (1 + s.aumento) ** (y - 1), r = RAMPA[Math.min(y - 1, 4)], full = meta * s.colegiatura * s.mesesCobro * k;
-    const ingreso = full * r, variable = ingreso * s.variable, fijo = full * (1 - s.margen - s.variable) * (0.5 + 0.5 * r);
-    let deuda = 0; for (let m = 0; m < 12; m++) { if (saldo > 0.5) { deuda += c.pago; saldo -= c.pago - saldo * i; } }
+    const k = (1 + s.aumento) ** (y - 1), r = rampa(y), full = meta * s.colegiatura * s.mesesCobro * k;
+    const ingreso = full * r, variable = ingreso * s.variable, fijo = full * (1 - s.margen - s.variable) * (s.fijoMinimo + (1 - s.fijoMinimo) * r);
+    let deuda = 0; for (let m = 0; m < 12; m++) deuda += paga();
+    // la obra del año que viene se paga este año
+    const sig = obra(s, meta * rampa(y + 1)), dp = Math.max(0, sig.pisos - hecho.pisos), dn = Math.max(0, sig.nuevaM2 - hecho.nuevaM2); hecho = sig;
+    const inversion = (dp * (s.pisoM2 * s.remodelaCosto + equipoPiso(s)) + dn * s.obraNueva + (dn / s.pisoM2) * equipoPiso(s)) * k;
+    crecer += inversion;
     const renta = s.renta * 12 * k, operacion = ingreso - variable - fijo;
-    filas.push({ anio: y, alumnos: Math.round(meta * r), ingreso, operacion, renta, deuda, flujo: operacion + renta - deuda, saldo: Math.max(0, saldo) });
+    filas.push({ anio: y, alumnos: Math.round(meta * r), ingreso, operacion, renta, deuda, inversion, flujo: operacion + renta - deuda - inversion, saldo: Math.max(0, saldo) });
   }
-  // capital: lo inicial + lo que falta de caja hasta que el proyecto se sostiene solo
-  let ac = 0, hoyo = 0; filas.forEach((f) => { ac += f.flujo; hoyo = Math.min(hoyo, ac); f.acumulado = ac; });
+  let ac = 0, hoyo = 0; let sube = 0, obraHoyo = 0; filas.forEach((f) => { ac += f.flujo; sube += f.inversion; if (ac < hoyo) { hoyo = ac; obraHoyo = sube; } f.acumulado = ac; });
+  const creceConCapital = Math.min(obraHoyo, -hoyo), trabajo = -hoyo - creceConCapital;
   const valor = c.precio * (1 + s.aumento) ** anios;
   const flujos = [-inicial, ...filas.map((f) => f.flujo)]; flujos[anios] += valor - filas[anios - 1].saldo;
-  // el inversionista pone todo lo negativo y recibe su parte de lo positivo
   const inv = flujos.map((x) => (x < 0 ? x : x * s.parte));
   let suma = -inicial, regreso = null; filas.forEach((f) => { suma += f.flujo < 0 ? f.flujo : f.flujo * s.parte; if (regreso === null && suma >= 0) regreso = f.anio; });
-  return { c, obra: o, inicial, hoyo: -hoyo, capital: inicial - hoyo, filas, valor, tirProyecto: tir(flujos), tirInversionista: tir(inv), regreso };
+  return { c, arranque: a, compra, obra: hecho, crecer, inicial, hoyo: -hoyo, creceConCapital, trabajo, capital: inicial - hoyo, filas, valor, tirProyecto: tir(flujos), tirInversionista: tir(inv), regreso };
 }
 
 // alumnos meta para que el inversionista gane al menos «objetivo» al año

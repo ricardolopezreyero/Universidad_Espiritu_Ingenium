@@ -6,8 +6,9 @@
   "private": true,
   "author": "Ricardo López Reyero",
   "scripts": {
-    "construir": "esbuild src/proyecto.js --bundle --minify --format=esm --target=es2020 --legal-comments=none --outfile=publico/proyecto-1/app.js",
+    "construir": "rm -f publico/proyecto-1/*.js && esbuild app=src/proyecto.js borrador=src/borrador.js --bundle --splitting --minify --format=esm --target=es2020 --legal-comments=none --chunk-names=parte-[hash] --outdir=publico/proyecto-1",
     "prueba": "node herramientas/prueba-modelo.mjs",
+    "prueba-paginas": "node herramientas/prueba-paginas.mjs",
     "dev": "npm run construir && wrangler dev --port 8847 --local-upstream localhost:8847",
     "expediente": "node herramientas/subir-expediente.mjs",
     "desplegar": "npm run construir && npm run prueba && env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_ACCOUNT_ID npx wrangler deploy"

@@ -6,16 +6,25 @@ const LISTA = new Set(['ricardo@superleads.mx']);
 const priv = { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', ...priv } });
 
-// RLR · quién entra. PROYECTO_CORREOS (separados por coma) agrega personas sin tocar el código.
+// RLR · quién entra. Rol «todo» ve el expediente; rol «borrador» solo el borrador y las preguntas.
+// Las demás personas viven en KV (llave «acceso»: { correo: rol }), nunca en este repo.
 async function acceso(req, env, url) {
   const pase = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  const local = url.hostname === 'localhost' && env.PASE_LOCAL && pase === env.PASE_LOCAL;
-  if (local) return { ok: true, quien: 'local' };
-  const quien = await verificarPase(pase, url.hostname);
-  if (!quien) return { ok: false, s: 401 };
-  const correo = String(quien.email || '').toLowerCase();
-  const extra = String(env.PROYECTO_CORREOS || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
-  return LISTA.has(correo) || extra.includes(correo) ? { ok: true, quien: quien.name || correo } : { ok: false, s: 403, correo };
+  if (url.hostname === 'localhost' && env.PASE_LOCAL) for (const rol of ['todo', 'borrador']) if (pase === env.PASE_LOCAL + (rol === 'todo' ? '' : '-' + rol)) return { ok: true, rol, quien: 'Prueba local', correo: 'local' };
+  const q = await verificarPase(pase, url.hostname);
+  if (!q) return { ok: false, s: 401 };
+  const correo = String(q.email || '').toLowerCase(), rol = LISTA.has(correo) ? 'todo' : (await env.EXPEDIENTE.get('acceso', 'json'))?.[correo];
+  return rol ? { ok: true, rol, quien: q.name || correo, correo } : { ok: false, s: 403, correo };
+}
+
+// RLR · respuestas del cuestionario: una llave por pregunta, con las diez versiones anteriores por si alguien se arrepiente
+async function responder(req, env, a) {
+  const b = await req.json().catch(() => null), { ids = [] } = (await env.EXPEDIENTE.get('preguntas', 'json')) || {};
+  if (!b || !ids.includes(b.id) || typeof b.texto !== 'string' || b.texto.length > 6000) return json({ error: 'respuesta no válida' }, 400);
+  const k = 'resp:' + b.id, v = await env.EXPEDIENTE.get(k, 'json'), n = { texto: b.texto.trim(), quien: a.quien, correo: a.correo, fecha: new Date().toISOString() };
+  if (v) { const { antes = [], ...u } = v; n.antes = [u, ...antes].slice(0, 10); }
+  await env.EXPEDIENTE.put(k, JSON.stringify(n));
+  return json({ ok: true, quien: n.quien, fecha: n.fecha });
 }
 
 export default {
@@ -24,10 +33,15 @@ export default {
     if (url.pathname.startsWith('/api/')) {
       const a = await acceso(req, env, url);
       if (!a.ok) return json({ error: a.s === 403 ? 'sin acceso' : 'login', correo: a.correo }, a.s);
-      if (url.pathname === '/api/expediente') {
-        const e = await env.EXPEDIENTE.get('proyecto-1', 'json');
-        return e ? json({ ...e, quien: a.quien }) : json({ error: 'expediente vacío' }, 503);
+      const K = env.EXPEDIENTE, sirve = (e) => (e ? json({ ...e, quien: a.quien }) : json({ error: 'vacío' }, 503));
+      if (url.pathname === '/api/expediente') return a.rol === 'todo' ? sirve(await K.get('proyecto-1', 'json')) : json({ error: 'sin acceso', ir: '/proyecto-1/borrador/' }, 403);
+      if (url.pathname === '/api/borrador') return sirve(await K.get('borrador', 'json'));
+      if (url.pathname === '/api/preguntas') {
+        const p = await K.get('preguntas', 'json'); if (!p) return sirve(null);
+        const r = await Promise.all(p.ids.map((id) => K.get('resp:' + id, 'json')));
+        return sirve({ html: p.html, respuestas: Object.fromEntries(p.ids.flatMap((id, i) => (r[i] ? [[id, { texto: r[i].texto, quien: r[i].quien, fecha: r[i].fecha }]] : []))) });
       }
+      if (url.pathname === '/api/respuesta') return req.method === 'POST' ? responder(req, env, a) : json({ error: 'método' }, 405);
       const m = url.pathname.match(/^\/api\/foto\/([a-z0-9-]+)$/);
       const f = m && await env.EXPEDIENTE.get('foto:' + m[1], 'arrayBuffer');
       return f ? new Response(f, { headers: { 'content-type': 'image/jpeg', ...priv } }) : json({ error: 'no existe' }, 404);
