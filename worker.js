@@ -35,6 +35,7 @@ export default {
       if (!a.ok) return json({ error: a.s === 403 ? 'sin acceso' : 'login', correo: a.correo }, a.s);
       const K = env.EXPEDIENTE, sirve = (e) => (e ? json({ ...e, quien: a.quien }) : json({ error: 'vacío' }, 503));
       if (url.pathname === '/api/expediente') return a.rol === 'todo' ? sirve(await K.get('proyecto-1', 'json')) : json({ error: 'sin acceso', ir: '/proyecto-1/borrador/' }, 403);
+      if (url.pathname === '/api/sociedad') return a.rol === 'todo' ? sirve(await K.get('sociedad', 'json')) : json({ error: 'sin acceso', ir: '/proyecto-1/borrador/' }, 403);
       if (url.pathname === '/api/borrador') return sirve(await K.get('borrador', 'json'));
       if (url.pathname === '/api/preguntas') {
         const p = await K.get('preguntas', 'json'); if (!p) return sirve(null);

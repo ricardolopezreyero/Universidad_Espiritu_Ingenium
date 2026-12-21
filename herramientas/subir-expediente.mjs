@@ -1,7 +1,8 @@
 // RLR · arma y sube a KV lo confidencial desde privado/ (no está en el repo). --local para probar, --sin-fotos, --solo-armar.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
-import { credito, corrida, cupo } from '../src/modelo.js';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { credito, corrida, cupo, trato, cajones } from '../src/modelo.js';
 const lee = (f) => readFileSync('privado/' + f, 'utf8'), n0 = (x) => Math.round(x).toLocaleString('es-MX'), M = (x) => (x / 1e6).toLocaleString('es-MX', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const d = JSON.parse(lee('datos.json')), geo = JSON.parse(lee('geometria.json')), preg = JSON.parse(lee('preguntas.json')), S = d.supuestos;
 d.escenarios.forEach((e) => { e.n = Math.round(cupo(S.pisoM2 * e.pisos + (e.nuevo ? d.nuevoM2 : 0), S.cupo).alumnos / 10) * 10; });
@@ -15,14 +16,30 @@ const V = {
   menosGracia: M(l.creditoPrevio), menosRenta: M(base - fuera({ renta: 200000 })), masMarketing: M(corrida({ ...S, costoProspecto: S.costoProspecto * 2 }, S.meta).arranque.total - a.total),
   nPreguntas: preg.grupos.reduce((s, g) => s + g.p.length, 0),
 };
+// RLR · borrador v2: dos inversionistas, mapa, reglamento y carreras. Los porcentajes del trato no salen de «sociedad».
+{
+  const T = trato(S, d.trato, S.meta), q = T.lineas, [e1, e2, , e4] = d.escenarios, k3 = Math.round(cupo(S.pisoM2 * 3, S.cupo).alumnos / 10) * 10, km = (a, b) => { const r = Math.PI / 180, x = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2; return (12742 * Math.asin(Math.sqrt(x))).toFixed(1); };
+  const Q = d.comparables, pt = (t) => d.mapa.puntos.find((p) => p.t.includes(t)), yo = d.mapa.puntos.find((p) => p.k === 'propia'), C = cajones(e2.n, S.pisoM2 * 2, S.cupo), C1 = cajones(e1.n, S.pisoM2, S.cupo), turno = e2.n / S.cupo.turnos, g50 = Math.ceil(turno / 2 / 50), tres = d.carreras.slice(0, 3);
+  const t2 = trato({ ...S, renta: 200000 }, d.trato, S.meta);
+  Object.assign(V, {
+    n2: n0(e2.n), n3: n0(k3), n6: n0(e4.n), kmX: km(yo, pt('Xochicalco')), kmU: km(yo, pt('UABC')), kmS: km(yo, pt('San Ysidro')), gente: '171',
+    m2D: '$' + n0(r.c.precio / Q.construido), pM: '$' + M(Q.unoUSD * S.tc), m2M: '$' + n0((Q.unoUSD * S.tc) / Q.unoM2), nM: n0(Math.round(cupo(Q.unoM2, S.cupo).alumnos / 10) * 10), m2P: '$' + n0(Q.dosMXN / Q.dosM2), pA: '$' + M(Q.tresUSD * S.tc),
+    turno: n0(turno), caj2: n0(C.porTurno), caj2t: n0(C.todos), hay: 'Unos ' + d.cajonesHay, conHay: n0(Math.round(C1.alcanza(d.cajonesHay) / 10) * 10), caf: n0((turno / 3) * 1.3), wcM: 2 * g50, wcH: g50, ming: 3 * g50, salones: C.salones, bib: n0(turno * 0.1 * 2.3),
+    prom3: '$' + n0(tres.reduce((x, c) => x + c[1] * c[2], 0) / tres.reduce((x, c) => x + c[2], 0)) + ' MXN',
+    filasCarreras: d.carreras.map(([t, p, , c, x, z]) => `<tr><th scope="row">${t}</th><td>$${n0(p)} MXN</td><td>${c}</td><td>${x}</td><td>${z}</td></tr>`).join(''),
+    tTotal: '$' + n0(T.total / 1e6), tCompra: M(T.compra), tOper: M(T.puesto), tAbrir: M(T.abrir), tTrabajo: M(T.trabajo), tCrecer: M(T.puesto - T.abrir - T.trabajo), servicios: M(q.servicios), equipoDir: M(q.equipoHumano + q.direccion), fideicomisoM: M(q.fideicomiso), impr2: M(q.imprevistos), rec1000: trato(S, d.trato, 1000).regreso, menosRenta: M(T.puesto - t2.puesto), fideicomiso: lee('fideicomiso.html'),
+  });
+  if (d.carreras.reduce((x, c) => x + c[1] * c[2], 0) / 100 !== S.colegiatura) throw new Error('el promedio de las carreras no da la colegiatura');
+}
 const llena = (t) => t.replace(/\{\{(\w+)\}\}/g, (_, k) => { if (V[k] === undefined) throw new Error('falta ' + k); return V[k]; });
 let i = 0;
-const preguntas = `<section class="hoja-b"><p class="sello-b">Borrador, versión 1. 20 de diciembre de 2026.</p><h1>Lo que nos falta saber</h1><p class="lead">Contesta lo que sepas, en el orden que quieras. Un «no sé» también ayuda. Se guarda solo y lo vemos los dos.</p><p>Si tienes el documento, súbelo a la <a href="${preg.drive}" target="_blank" rel="noopener">carpeta compartida</a>.</p></section>
+const preguntas = `<section class="hoja-b"><p class="sello-b">Borrador, versión 2. 20 de diciembre de 2026.</p><h1>Lo que nos falta saber</h1><p class="lead">Contesta lo que sepas, en el orden que quieras. Un «no sé» también ayuda. Se guarda solo y lo vemos los dos.</p><p>Si tienes el documento, súbelo a la <a href="${preg.drive}" target="_blank" rel="noopener">carpeta compartida</a>.</p></section>
 <div class="avance" role="status"><span id="avance"></span><div><i id="barra"></i></div></div>` + preg.grupos.map((g) => `<section class="grupo"><h2>${g.t}</h2>${g.x ? `<p class="intro">${g.x}</p>` : ''}${g.p.map((p) => `<article class="cuestion"><div><h3><label for="q-${p.id}"><span>${++i}.</span> ${p.q}</label></h3><p>${p.por}</p>${p.hay ? `<p class="hay"><b>Lo que tenemos:</b> ${p.hay}</p>` : ''}${p.doc ? `<p class="hay"><b>Documento que ayuda:</b> ${p.doc}</p>` : ''}</div><div><textarea id="q-${p.id}" data-id="${p.id}" maxlength="6000" placeholder="Tu respuesta"></textarea><p class="estado" aria-live="polite"></p></div></article>`).join('')}</section>`).join('') + '<section class="cierre-b"><h2>Eso es todo</h2><p>Puedes regresar cuando quieras a completar o corregir.</p><a class="boton" href="/proyecto-1/borrador/">Volver al borrador</a></section>';
 
 const listo = {
   'proyecto-1': { ...d, geo, html: lee('expediente.html') },
-  borrador: { html: llena(lee('borrador.html')), geo, etiquetas: d.etiquetas, zonas: d.zonas, areas: d.areas, notaCupo: d.notaCupo, escenarios: d.escenarios.map(({ t, usa, nuevo, n, b }) => ({ t, usa, nuevo, n, x: b })) },
+  borrador: { html: llena(lee('borrador.html')), geo, mapa: d.mapa, etiquetas: d.etiquetas, zonas: d.zonas, areas: d.areas, notaCupo: d.notaCupo, escenarios: d.escenarios.map(({ t, usa, nuevo, n, b }) => ({ t, usa, nuevo, n, x: b })) },
+  sociedad: { html: lee('sociedad.html').replace('{{fideicomiso}}', lee('fideicomiso.html')), supuestos: S, trato: d.trato, nombres: d.nombres },
   preguntas: { html: preguntas, ids: preg.grupos.flatMap((g) => g.p.map((p) => p.id)) },
   acceso: JSON.parse(lee('acceso.json')),
 };
@@ -30,7 +47,11 @@ if (new Set(listo.preguntas.ids).size !== listo.preguntas.ids.length) throw new 
 const donde = process.argv.includes('--local') ? ['--local'] : ['--remote'];
 const env = { ...process.env }; delete env.CLOUDFLARE_API_TOKEN; delete env.CLOUDFLARE_ACCOUNT_ID;
 const arma = process.argv.includes('--solo-armar');
-const pon = (k, f) => { if (arma) return; execFileSync('npx', ['wrangler', 'kv', 'key', 'put', k, '--path', f, '--binding', 'EXPEDIENTE', ...donde], { env, stdio: ['ignore', 'ignore', 'inherit'] }); console.log('✓', k); };
+const cola = [], pon = (k, f) => cola.push([k, f]);
 for (const k in listo) { const f = `privado/_listo-${k}.json`; writeFileSync(f, JSON.stringify(listo[k])); pon(k, f); }
-if (arma) console.log(V, d.escenarios.map((e) => e.n));
 if (!process.argv.includes('--sin-fotos')) for (const f of readdirSync('privado/img')) pon('foto:' + f.replace('.jpg', ''), 'privado/img/' + f);
+if (arma) console.log(V, d.escenarios.map((e) => e.n));
+else { // RLR · en producción sube de cinco en cinco; en local de uno en uno porque es un solo archivo
+  const sube = async () => { for (let x; (x = cola.shift());) { await promisify(execFile)('npx', ['wrangler', 'kv', 'key', 'put', x[0], '--path', x[1], '--binding', 'EXPEDIENTE', ...donde], { env }); console.log('✓', x[0]); } };
+  await Promise.all(Array.from({ length: donde[0] === '--local' ? 1 : 5 }, sube));
+}

@@ -2,7 +2,7 @@
 import { $, $$, entrar, pide, fotos } from './acceso.js';
 const esPreguntas = document.body.dataset.pagina === 'preguntas';
 entrar(esPreguntas ? '/api/preguntas' : '/api/borrador', async (D) => {
-  if (!esPreguntas) { const { tresd, zonas } = await import('./tresd.js'); tresd(D, D.escenarios); zonas(D); fotos(); return; }
+  if (!esPreguntas) { const [{ tresd, zonas }, { mapa }] = await Promise.all([import('./tresd.js'), import('./mapa.js')]); mapa($('#cajaMapa'), D.mapa); tresd(D, D.escenarios); zonas(D); fotos(); return; }
   const cuenta = () => { const t = $$('textarea[data-id]'), n = t.filter((x) => x.value.trim()).length; $('#avance').textContent = `${n} de ${t.length} contestadas`; $('#barra').style.width = (n / t.length) * 100 + '%'; };
   const fecha = (f) => new Date(f).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
   $$('textarea[data-id]').forEach((t) => {

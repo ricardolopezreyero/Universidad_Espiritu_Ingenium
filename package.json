@@ -6,7 +6,7 @@
   "private": true,
   "author": "Ricardo López Reyero",
   "scripts": {
-    "construir": "rm -f publico/proyecto-1/*.js && esbuild app=src/proyecto.js borrador=src/borrador.js --bundle --splitting --minify --format=esm --target=es2020 --legal-comments=none --chunk-names=parte-[hash] --outdir=publico/proyecto-1",
+    "construir": "rm -f publico/proyecto-1/*.js && esbuild app=src/proyecto.js borrador=src/borrador.js sociedad=src/sociedad.js --bundle --splitting --minify --format=esm --target=es2020 --legal-comments=none --chunk-names=parte-[hash] --outdir=publico/proyecto-1",
     "prueba": "node herramientas/prueba-modelo.mjs",
     "prueba-paginas": "node herramientas/prueba-paginas.mjs",
     "dev": "npm run construir && wrangler dev --port 8847 --local-upstream localhost:8847",
