@@ -97,9 +97,11 @@ export function metaPara(s, objetivo) {
 // RLR · un solo fideicomiso: el inmueble, la universidad y el estacionamiento adentro, y cada quien con su porcentaje.
 // Orden: gastos y sueldo → honorarios de los dos fundadores → impuestos → obra → fondo de tecnología → pago preferente de la propiedad → devolución a la operación (con un adelanto a los fundadores) → porcentajes.
 export function fondo(s, t, meta) {
+  const rampa = (y) => (t.rampa || RAMPA)[Math.min(y - 1, 4)];
   const c = credito(s), a = arranque(s, meta), compra = c.precio * (1 + s.cierre), P = t.partes;
   const piso = (y) => obra(s, meta * rampa(y)).pisos, pide = (y) => cajones(meta * rampa(y), s.pisoM2 * piso(y), s.cupo).porTurno;
   const l = { ...a.lineas }; delete l.creditoPrevio; delete l.imprevistos;
+  const nuevos1 = t.nuevos ? t.nuevos[0] : a.primeros; l.marketing = (nuevos1 / s.conversion) * s.costoProspecto + s.marca;
   let hay = Math.max(t.cajonesHay, pide(1)); // los cajones del primer año se hacen antes de abrir
   Object.assign(l, { servicios: t.servicios, personalidad: t.personalidad, ia: t.ia, cajones: (hay - t.cajonesHay) * t.costoCajon, direccion: t.sueldoDirector * s.mesesPrevios, fideicomiso: t.fideicomiso });
   l.imprevistos = Object.values(l).reduce((x, y) => x + y, 0) * s.imprevistos;
@@ -109,7 +111,7 @@ export function fondo(s, t, meta) {
   for (let y = 1; y <= 10; y++) {
     const k = (1 + s.aumento) ** (y - 1), r = rampa(y), full = meta * s.colegiatura * s.mesesCobro * k, ingreso = full * r;
     const otros = (t.rentas * 12 + hay * t.usoCajon * t.cuotaCajon * t.diasCajon * s.cupo.turnos + (y > 2 ? t.sabado * t.cuotaSabado * 12 * t.margenSabado * Math.min(1, (y - 2) / 3) : 0)) * k;
-    const operacion = ingreso * (1 - s.variable) - full * (1 - s.margen - s.variable) * (s.fijoMinimo + (1 - s.fijoMinimo) * r) + otros, honorario = ingreso * t.honorario, sueldo = t.sueldoDirector * 12 * k;
+    const operacion = ingreso * (1 - s.variable) - full * (1 - s.margen - s.variable) * (s.fijoMinimo + (1 - s.fijoMinimo) * r) + otros, honorario = ingreso * (y < 4 ? t.honorarioArranque : y === 4 ? (t.honorarioArranque + t.honorario) / 2 : t.honorario), sueldo = t.sueldoDirector * 12 * k;
     const ebitda = operacion - 2 * honorario - sueldo;
     const sig = obra(s, meta * rampa(y + 1)), dp = Math.max(0, sig.pisos - hecho.pisos), dn = Math.max(0, sig.nuevaM2 - hecho.nuevaM2), nuevos = Math.max(0, pide(y + 1) - hay); hecho = sig;
     const pisos = (dp * (s.pisoM2 * s.remodelaCosto + equipoPiso(s) + t.personalidad / 2) + dn * s.obraNueva + (dn / s.pisoM2) * equipoPiso(s)) * k, cajon = nuevos * t.costoCajon * k, inversion = pisos + cajon; hay += nuevos; activo += inversion;
@@ -130,7 +132,7 @@ export function fondo(s, t, meta) {
   const suya = Math.max(compra, valor * P.propiedad), resto = Math.max(0, valor - suya) / (1 - P.propiedad), sale = { propiedad: suya + u.debe, operacion: resto * P.operacion, fundador: resto * P.fundador };
   const fl = (q, ini, fin) => { const x = [-ini, ...filas.map((f) => f[q])]; x[10] += fin; return x; };
   const rec = filas.find((f) => f.pendiente < 1 && f.libre > 0);
-  return { c, compra, lineas: l, abrir, trabajo, puesto, total: compra + puesto, filas, primeros: a.primeros, prospectos: a.prospectos, inmueble, valor, sale, regreso: rec ? rec.anio : null, tirPropiedad: tir(fl('propiedad', compra, sale.propiedad)), tirOperacion: tir(fl('operador', abrir, sale.operacion)), tirSinVender: tir(fl('operador', abrir, 0)), suma: (q) => filas.reduce((x, f) => x + f[q], 0) };
+  return { c, compra, lineas: l, abrir, trabajo, puesto, total: compra + puesto, filas, primeros: nuevos1, prospectos: nuevos1 / s.conversion, inmueble, valor, sale, regreso: rec ? rec.anio : null, tirPropiedad: tir(fl('propiedad', compra, sale.propiedad)), tirOperacion: tir(fl('operador', abrir, sale.operacion)), tirSinVender: tir(fl('operador', abrir, 0)), suma: (q) => filas.reduce((x, f) => x + f[q], 0) };
 }
 
 // RLR · cajones que pide el reglamento de Tijuana (art. 112) a educación superior: director, uno por cada 3 estudiantes, uno por salón y uno por cada 30 m² de lo demás.

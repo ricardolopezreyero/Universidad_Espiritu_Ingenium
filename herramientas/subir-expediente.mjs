@@ -22,6 +22,7 @@ const V = {
   const Q = d.comparables, pt = (t) => d.mapa.puntos.find((p) => p.t.includes(t)), yo = d.mapa.puntos.find((p) => p.k === 'propia'), C = cajones(e2.n, S.pisoM2 * 2, S.cupo), C1 = cajones(e1.n, S.pisoM2, S.cupo), turno = e2.n / S.cupo.turnos, g50 = Math.ceil(turno / 2 / 50), tres = d.carreras.slice(0, 3);
   const t2 = fondo(S7, { ...d.trato, costoCajon: 30000 }, S.meta);
   Object.assign(V, {
+    marketing: M(q.marketing), prospectos: n0(T.prospectos), primeros: n0(T.primeros),
     n2: n0(e2.n), n3: n0(k3), n6: n0(e4.n), kmX: km(yo, pt('Xochicalco')), kmU: km(yo, pt('UABC')), kmS: km(yo, pt('San Ysidro')), gente: '171',
     m2D: '$' + n0(r.c.precio / Q.construido), pM: '$' + M(Q.unoUSD * S.tc), m2M: '$' + n0((Q.unoUSD * S.tc) / Q.unoM2), nM: n0(Math.round(cupo(Q.unoM2, S.cupo).alumnos / 10) * 10), m2P: '$' + n0(Q.dosMXN / Q.dosM2), pA: '$' + M(Q.tresUSD * S.tc),
     turno: n0(turno), caj2: n0(C.porTurno), caj2t: n0(C.todos), hay: 'Unos ' + d.cajonesHay, conHay: n0(Math.round(C1.alcanza(d.cajonesHay) / 10) * 10), caf: n0((turno / 3) * 1.3), wcM: 2 * g50, wcH: g50, ming: 3 * g50, salones: C.salones, bib: n0(turno * 0.1 * 2.3),
@@ -52,6 +53,7 @@ const listo = {
   sociedad: { html: lee('sociedad.html').replace('{{fideicomiso}}', lee('fideicomiso.html')), supuestos: S, trato: d.trato, nombres: d.nombres },
   preguntas: { html: preguntas, ids: preg.grupos.flatMap((g) => g.p.map((p) => p.id)) },
   poblacion: { html: lee('poblacion.html'), ...JSON.parse(lee('poblacion.json')) },
+  ruta: { html: lee('ruta.html'), ...JSON.parse(lee('ruta.json')) },
   decision: { html: llena(lee('decision.html')), graficas: DEC, para: Object.keys(JSON.parse(lee('acceso.json'))).filter((c) => JSON.parse(lee('decision-para.json')).includes(c)) },
   acceso: JSON.parse(lee('acceso.json')),
 };

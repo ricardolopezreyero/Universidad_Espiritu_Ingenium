@@ -39,6 +39,12 @@ export default {
       // RLR · la decisión es solo para los correos de su propia lista, no para todo el rol «todo»
       if (url.pathname === '/api/decision') return dueno ? sirve(dec) : json({ error: 'sin acceso', ir: a.rol === 'todo' ? '/proyecto-1/' : '/proyecto-1/borrador/' }, 403);
       if (url.pathname === '/api/poblacion') return sirve(await K.get('poblacion', 'json'));
+      // RLR · la ruta: los hitos cumplidos se comparten entre todos los que tienen acceso
+      if (url.pathname === '/api/ruta') { const l = await K.list({ prefix: 'hito:' }); return sirve({ ...(await K.get('ruta', 'json')), hechos: Object.fromEntries(l.keys.map((k) => [k.name.slice(5), k.metadata])) }); }
+      if (url.pathname === '/api/hito' && req.method === 'POST') {
+        const b = await req.json().catch(() => ({})), R = await K.get('ruta', 'json'); if (!R?.tareas.some((t) => t.id === b.id && t.hito)) return json({ error: 'hito' }, 400);
+        const m = { quien: a.quien, t: new Date().toISOString() }; if (b.hecho) await K.put('hito:' + b.id, '1', { metadata: m }); else await K.delete('hito:' + b.id); return json({ ok: true, ...m });
+      }
       if (url.pathname === '/api/borrador') return sirve(await K.get('borrador', 'json'));
       if (url.pathname === '/api/preguntas') {
         const p = await K.get('preguntas', 'json'); if (!p) return sirve(null);

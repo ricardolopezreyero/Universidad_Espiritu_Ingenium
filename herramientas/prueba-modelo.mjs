@@ -19,7 +19,7 @@ assert(Math.abs(r.compra + a.total + r.creceConCapital + r.trabajo - r.capital) 
 // ninguna mensualidad se pierde: lo pagado antes y después de abrir liquida el crédito
 const pagado = a.lineas.creditoPrevio + r.filas.reduce((x, f) => x + f.deuda, 0); assert(Math.abs(pagado - c.pago * 120) < 1);
 // RLR · el fideicomiso: no se pierde un peso, los dos fundadores reciben lo mismo y la operación recupera antes de los porcentajes
-const T = { honorario: 0.03, sueldoDirector: 5e4, partes: { propiedad: 0.3, operacion: 0.4, fundador: 0.15 }, preferente: 0.07, adelanto: 0.05, reinversion: 0.1, isr: 0.3, multiplo: 5, rentas: 1e4, cajonesHay: 50, costoCajon: 1e5, usoCajon: 0.5, cuotaCajon: 20, diasCajon: 200, sabado: 0, cuotaSabado: 4000, margenSabado: 0.3, servicios: 3e6, personalidad: 4e6, ia: 1e6, fideicomiso: 5e5 };
+const T = { honorario: 0.03, honorarioArranque: 0.03, sueldoDirector: 5e4, partes: { propiedad: 0.3, operacion: 0.4, fundador: 0.15 }, preferente: 0.07, adelanto: 0.05, reinversion: 0.1, isr: 0.3, multiplo: 5, rentas: 1e4, cajonesHay: 50, costoCajon: 1e5, usoCajon: 0.5, cuotaCajon: 20, diasCajon: 200, sabado: 0, cuotaSabado: 4000, margenSabado: 0.3, servicios: 3e6, personalidad: 4e6, ia: 1e6, fideicomiso: 5e5 };
 assert(Math.abs(T.partes.propiedad + T.partes.operacion + 2 * T.partes.fundador - 1) < 1e-9);
 for (const n of [300, 1000, 2000, 4000]) {
   const q = fondo(S, T, n); let puesto = q.abrir, devuelto = 0;
@@ -33,6 +33,7 @@ for (const n of [300, 1000, 2000, 4000]) {
   assert(Math.abs(puesto - q.puesto) < 1 && Math.abs(q.total - q.compra - q.puesto) < 1 && Math.abs(Object.values(q.lineas).reduce((x, y) => x + y, 0) - q.abrir) < 1);
   assert(q.sale.propiedad + 1 >= q.compra);  if (q.valor * T.partes.propiedad > q.compra) assert(Math.abs(q.sale.propiedad + q.sale.operacion + 2 * q.sale.fundador - q.valor - q.filas[9].debe) < 1, 'la venta reparte todo');
 }
+{ const q = fondo(S, { ...T, honorario: 0.02, honorarioArranque: 0.04, rampa: [0.3, 0.6, 0.8, 0.9, 1] }, 1000); assert.deepEqual(q.filas.slice(0, 6).map((x) => +(x.honorario / x.ingreso).toFixed(4)), [0.04, 0.04, 0.04, 0.03, 0.02, 0.02]); assert.equal(q.filas[1].alumnos, 600); }
 assert(fondo(S, T, 2000).tirOperacion > fondo(S, T, 1000).tirOperacion && fondo(S, { ...T, honorario: 0.01 }, 2000).tirOperacion > fondo(S, T, 2000).tirOperacion && fondo(S, { ...T, sabado: 300 }, 2000).tirOperacion > fondo(S, T, 2000).tirOperacion);
 const cj = cajones(600, 1000, S.cupo); assert.equal(cj.fijos, 1 + 8 + 15); assert.equal(cj.porTurno, 24 + 100); assert(cj.alcanza(124) === 600);
 console.log('modelo ✓');
