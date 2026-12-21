@@ -1,5 +1,5 @@
 // RLR · npm run prueba — revisa el modelo con un caso inventado y, si está en esta máquina, con el expediente
-import { arranque, credito, corrida, metaPara, cupo, mensualidad, tir, trato, cajones } from '../src/modelo.js';
+import { arranque, credito, corrida, metaPara, cupo, mensualidad, tir, fondo, cajones } from '../src/modelo.js';
 import { existsSync, readFileSync } from 'node:fs';
 import assert from 'node:assert';
 assert(Math.abs(mensualidad(1e6, 0.12, 1) - 88848.79) < 0.01);
@@ -18,19 +18,21 @@ assert(Math.abs(Object.values(a.lineas).reduce((x, y) => x + y, 0) - a.total) < 
 assert(Math.abs(r.compra + a.total + r.creceConCapital + r.trabajo - r.capital) < 1 && r.trabajo >= 0);
 // ninguna mensualidad se pierde: lo pagado antes y después de abrir liquida el crédito
 const pagado = a.lineas.creditoPrevio + r.filas.reduce((x, f) => x + f.deuda, 0); assert(Math.abs(pagado - c.pago * 120) < 1);
-// RLR · el trato: nadie cobra dos veces, no se pierde un peso y la operación recupera lo suyo antes de que haya reparto
-const T = { rentaPropiedad: 0.07, ricardoIngresos: 0.06, ricardo: 0.2, director: 0.2, sueldoDirector: 5e4, isr: 0.3, servicios: 3e6, fideicomiso: 5e5, multiplo: 3 };
+// RLR · el fideicomiso: no se pierde un peso, los dos fundadores reciben lo mismo y la operación recupera antes de los porcentajes
+const T = { honorario: 0.03, sueldoDirector: 5e4, partes: { propiedad: 0.3, operacion: 0.4, fundador: 0.15 }, preferente: 0.07, adelanto: 0.05, reinversion: 0.1, isr: 0.3, multiplo: 5, rentas: 1e4, cajonesHay: 50, costoCajon: 1e5, usoCajon: 0.5, cuotaCajon: 20, diasCajon: 200, sabado: 0, cuotaSabado: 4000, margenSabado: 0.3, servicios: 3e6, personalidad: 4e6, ia: 1e6, fideicomiso: 5e5 };
+assert(Math.abs(T.partes.propiedad + T.partes.operacion + 2 * T.partes.fundador - 1) < 1e-9);
 for (const n of [300, 1000, 2000, 4000]) {
-  const q = trato(S, T, n); let puesto = q.abrir, devuelto = 0;
+  const q = fondo(S, T, n); let puesto = q.abrir, devuelto = 0;
   for (const x of q.filas) {
-    assert(Math.abs(x.operacion - x.admisiones - x.renta - x.inversion - x.isr - x.op - x.director - x.ricardo) < 1, 'lo que entra es lo que se reparte');
-    assert(Math.abs(x.admisiones - x.ingreso * T.ricardoIngresos) < 1);
-    if (x.op < 0) puesto -= x.op; else devuelto += x.op;
-    if (x.director > 1) assert(devuelto + 1 >= puesto, 'primero recupera la operación');
+    assert(Math.abs(x.ebitda - x.isr - x.inversion - x.libre) < 1 && Math.abs(x.libre - x.fondo - x.propiedad - x.operador - 2 * x.fundador) < 1, 'lo que entra es lo que se reparte');
+    assert(Math.abs(x.pisos + x.cajon - x.inversion) < 1);
+    if (x.operador < 0) puesto -= x.operador; else devuelto += x.operador;
+    if (x.libre > 0 && x.fundador > x.libre * T.adelanto + 1) assert(devuelto + 1 >= puesto, 'primero recupera la operación');
+    const sig = q.filas[x.anio]; if (sig) assert(x.cajones >= cajones(n * [0.2, 0.45, 0.7, 0.9, 1][Math.min(x.anio, 4)], S.pisoM2 * Math.min(2, Math.max(1, Math.ceil((n * [0.2, 0.45, 0.7, 0.9, 1][Math.min(x.anio, 4)]) / cupo(S.pisoM2, S.cupo).alumnos))), S.cupo).porTurno, 'los cajones están listos antes del ciclo');
   }
-  assert(Math.abs(puesto - q.puesto) < 1 && Math.abs(q.total - q.compra - q.puesto) < 1);
-  assert(Math.abs(Object.values(q.lineas).reduce((x, y) => x + y, 0) - q.abrir) < 1);
+  assert(Math.abs(puesto - q.puesto) < 1 && Math.abs(q.total - q.compra - q.puesto) < 1 && Math.abs(Object.values(q.lineas).reduce((x, y) => x + y, 0) - q.abrir) < 1);
+  assert(q.sale.propiedad + 1 >= q.compra);  if (q.valor * T.partes.propiedad > q.compra) assert(Math.abs(q.sale.propiedad + q.sale.operacion + 2 * q.sale.fundador - q.valor - q.filas[9].debe) < 1, 'la venta reparte todo');
 }
-assert(trato(S, T, 2000).tirOperacion > trato(S, T, 1000).tirOperacion && trato(S, { ...T, ricardoIngresos: 0.03 }, 2000).tirOperacion > trato(S, T, 2000).tirOperacion);
+assert(fondo(S, T, 2000).tirOperacion > fondo(S, T, 1000).tirOperacion && fondo(S, { ...T, honorario: 0.01 }, 2000).tirOperacion > fondo(S, T, 2000).tirOperacion && fondo(S, { ...T, sabado: 300 }, 2000).tirOperacion > fondo(S, T, 2000).tirOperacion);
 const cj = cajones(600, 1000, S.cupo); assert.equal(cj.fijos, 1 + 8 + 15); assert.equal(cj.porTurno, 24 + 100); assert(cj.alcanza(124) === 600);
 console.log('modelo ✓');

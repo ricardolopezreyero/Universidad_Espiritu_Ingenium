@@ -19,7 +19,7 @@ Este repositorio guarda **la idea original completa** (junio 2025) tal como Rica
 
 **Ya hay página.** El home cuenta el objetivo. El [Proyecto 1](https://universidad.capitaltorreon.com/proyecto-1) analiza la primera propiedad: cuántos estudiantes la pagan, cuántos caben, modelo 3D, terreno medido, mercado, inversionista, dinero de arranque y riesgos. Es privado y se abre con Login.
 
-**Ya hay borrador para revisar.** [Borrador](https://universidad.capitaltorreon.com/proyecto-1/borrador/): cuántos estudiantes caben y qué lo limita, mapa de la ciudad, modelo 3D con personas, carreras y precios, dinero con dos inversionistas y las diez cosas del fideicomiso. [Preguntas](https://universidad.capitaltorreon.com/proyecto-1/preguntas/): lo que falta saber, se contesta en la misma página y se guarda solo. También son privados.
+**Ya hay borrador para revisar.** [Borrador](https://universidad.capitaltorreon.com/proyecto-1/borrador/): cuántos estudiantes caben y qué lo limita, mapa de la ciudad, modelo 3D con personas, carreras y precios, dinero con dos inversionistas y las doce cláusulas del fideicomiso. [Preguntas](https://universidad.capitaltorreon.com/proyecto-1/preguntas/): lo que falta saber, se contesta en la misma página y se guarda solo. También son privados.
 
 **Ya hay propuesta de trato.** [El trato](https://universidad.capitaltorreon.com/proyecto-1/sociedad/): qué pone y qué gana cada parte, con condiciones que se mueven. Es privado.
 
