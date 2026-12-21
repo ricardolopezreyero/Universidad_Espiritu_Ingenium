@@ -10,7 +10,7 @@ const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, header
 // Las demás personas viven en KV (llave «acceso»: { correo: rol }), nunca en este repo.
 async function acceso(req, env, url) {
   const pase = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (url.hostname === 'localhost' && env.PASE_LOCAL) for (const rol of ['todo', 'borrador']) if (pase === env.PASE_LOCAL + (rol === 'todo' ? '' : '-' + rol)) return { ok: true, rol, quien: 'Prueba local', correo: 'local' };
+  if (url.hostname === 'localhost' && env.PASE_LOCAL) for (const [fin, rol, correo] of [['', 'todo', 'local'], ['-socio', 'todo', 'socio'], ['-borrador', 'borrador', 'local']]) if (pase === env.PASE_LOCAL + fin) return { ok: true, rol, quien: 'Prueba local', correo };
   const q = await verificarPase(pase, url.hostname);
   if (!q) return { ok: false, s: 401 };
   const correo = String(q.email || '').toLowerCase(), rol = LISTA.has(correo) ? 'todo' : (await env.EXPEDIENTE.get('acceso', 'json'))?.[correo];
@@ -33,9 +33,12 @@ export default {
     if (url.pathname.startsWith('/api/')) {
       const a = await acceso(req, env, url);
       if (!a.ok) return json({ error: a.s === 403 ? 'sin acceso' : 'login', correo: a.correo }, a.s);
-      const K = env.EXPEDIENTE, sirve = (e) => (e ? json({ ...e, quien: a.quien }) : json({ error: 'vacío' }, 503));
+      const K = env.EXPEDIENTE, dec = a.rol === 'todo' ? await K.get('decision', 'json') : null, dueno = !!dec && (LISTA.has(a.correo) || a.correo === 'local' || dec.para.includes(a.correo)), sirve = (e) => (e ? json({ ...e, para: undefined, quien: a.quien, dueno }) : json({ error: 'vacío' }, 503));
       if (url.pathname === '/api/expediente') return a.rol === 'todo' ? sirve(await K.get('proyecto-1', 'json')) : json({ error: 'sin acceso', ir: '/proyecto-1/borrador/' }, 403);
       if (url.pathname === '/api/sociedad') return a.rol === 'todo' ? sirve(await K.get('sociedad', 'json')) : json({ error: 'sin acceso', ir: '/proyecto-1/borrador/' }, 403);
+      // RLR · la decisión es solo para los correos de su propia lista, no para todo el rol «todo»
+      if (url.pathname === '/api/decision') return dueno ? sirve(dec) : json({ error: 'sin acceso', ir: a.rol === 'todo' ? '/proyecto-1/' : '/proyecto-1/borrador/' }, 403);
+      if (url.pathname === '/api/poblacion') return sirve(await K.get('poblacion', 'json'));
       if (url.pathname === '/api/borrador') return sirve(await K.get('borrador', 'json'));
       if (url.pathname === '/api/preguntas') {
         const p = await K.get('preguntas', 'json'); if (!p) return sirve(null);

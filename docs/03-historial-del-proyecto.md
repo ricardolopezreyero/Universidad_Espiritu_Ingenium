@@ -12,6 +12,7 @@
 | 12-ene-2026 | Los archivos se mueven a la carpeta de proyectos pasados en Dropbox | Dropbox |
 | 15-dic-2026 | Ricardo retoma el proyecto: encontró terreno con licencia de universidad y colegio en Tijuana. Se crea este repositorio | Ricardo |
 | 20-dic-2026 | Primera versión de universidad.capitaltorreon.com: home con el objetivo y Proyecto 1 (números, cupo, 3D, terreno, mercado y riesgos), privado con Login | Ricardo |
+| 20-dic-2026 | Estudio de población de Tijuana con INEGI (Censo 2020, Encuesta Intercensal 2025, nacimientos, DENUE), CONAPO y ANUIES 2022, en su propia página del Proyecto 1 | Ricardo |
 
 ## Imágenes
 | Archivo | Qué es |

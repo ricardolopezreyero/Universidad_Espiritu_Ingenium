@@ -23,6 +23,8 @@ Este repositorio guarda **la idea original completa** (junio 2025) tal como Rica
 
 **Ya hay propuesta de trato.** [El trato](https://universidad.capitaltorreon.com/proyecto-1/sociedad/): qué pone y qué gana cada parte, con condiciones que se mueven. Es privado.
 
+**Ya hay estudio de población.** [Población](https://universidad.capitaltorreon.com/proyecto-1/poblacion/): habitantes, edades, nacimientos, quiénes cumplirán 18 años, estudiantes por universidad y carrera, la zona y el ingreso, con datos del INEGI, CONAPO y ANUIES. Es privado.
+
 ---
 
 ## La idea original en una página
@@ -49,7 +51,7 @@ Este repositorio guarda **la idea original completa** (junio 2025) tal como Rica
 **Avión Piaggio Avanti EVO** — para mover artistas y oradores entre los teatros de los campus y compartir conocimiento.
 
 **Por qué Tijuana**
-- ~320,000 habitantes por universidad con RVOE (la ciudad #1 de las 9 analizadas).
+- ~320,000 habitantes por universidad con RVOE (la ciudad #1 de las 9 analizadas). *Revisado en dic 2026: no se sostiene. ANUIES cuenta 77 instituciones en 2022, una por cada ~26,000 habitantes; ver [`docs/05`](docs/05-puntos-por-revisar.md).*
 - Ingreso familiar medio > $25,000 MXN/mes.
 - La industria maquiladora y de exportación pide al menos 6,000 profesionistas nuevos al año.
 
@@ -103,8 +105,8 @@ Este repositorio guarda **la idea original completa** (junio 2025) tal como Rica
 
 <details><summary>Cómo está hecho</summary>
 
-- `publico/`: home y cascarón del Proyecto 1. `src/modelo.js`: crédito, cupo, arranque y corrida del inversionista. `src/edificio.js` y `src/canchas.js`: modelo 3D. `src/borrador.js`: borrador y preguntas.
-- `worker.js`: entrega el expediente solo con [Login de la casa](https://login.capitaltorreon.com) y correo en la lista. Dos roles: `todo` ve el expediente; `borrador` ve solo el borrador y las preguntas. Para sumar personas: `privado/acceso.json` (`{ correo: rol }`) y `npm run expediente -- --sin-fotos`.
+- `publico/`: home y cascarón del Proyecto 1. `src/modelo.js`: crédito, cupo, arranque y corrida del inversionista. `src/edificio.js` y `src/canchas.js`: modelo 3D. `src/borrador.js`: borrador y preguntas. `src/grafica.js`: gráficas de líneas, columnas y barras con globo y tabla de números.
+- `worker.js`: entrega el expediente solo con [Login de la casa](https://login.capitaltorreon.com) y correo en la lista. Dos roles: `todo` ve el expediente; `borrador` ve solo el borrador, la población y las preguntas. Para sumar personas: `privado/acceso.json` (`{ correo: rol }`) y `npm run expediente -- --sin-fotos`.
 - Las respuestas se guardan en KV (`resp:<id>`), con sus diez versiones anteriores.
 - El expediente (precio, avalúo, fotos, geometría) **no está en este repo**: vive en KV y en la carpeta local `privado/`. Se sube con `npm run expediente`.
 - `npm run prueba` revisa el modelo · `npm run prueba-paginas` revisa permisos, guardado y páginas con la vista local encendida · `npm run dev` abre la vista local en el puerto 8847 · `npm run desplegar` publica.

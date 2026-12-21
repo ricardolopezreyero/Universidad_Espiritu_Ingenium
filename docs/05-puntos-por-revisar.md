@@ -14,3 +14,4 @@
 | Terreno | 2,000 m² para tres torres de 12 pisos | — | Ya no aplica: hay terreno nuevo |
 | Fórmula de inscritos al año | 25 diarios × 365 = 9,125 | — | Mayor que la capacidad |
 | Colegiatura | $6,000 × 12 | $6,000 × 12 | Ricardo anotó: *"lo veo sumamente bajo estos 2 números"* |
+| Habitantes por universidad | ~320,000 | — | ANUIES 2022 cuenta 77 instituciones en Tijuana: una por cada ~26,000 habitantes. Con más de 2,000 estudiantes solo hay ocho: una por cada ~250,000 |

@@ -13,6 +13,7 @@ export function entrar(ruta, abrir) {
     puerta('cargando'); let r; try { r = await pide(ruta); } catch { return puerta('error'); }
     if (r.status === 403) { const x = await r.json(); return x.ir ? location.replace(x.ir) : puerta('sin', x.correo); } if (r.status === 401) return puerta('login'); if (!r.ok) return puerta('error');
     const d = await r.json(); if (abierto) return; abierto = true; $('#puerta').hidden = true; const h = $('#hoja'); h.innerHTML = d.html; h.hidden = false; abrir(d);
+    if (d.dueno && document.body.dataset.pagina !== 'decision') { $('.menu .letra').insertAdjacentHTML('beforebegin', '<a href="/proyecto-1/decision/">Decisión</a>'); $('.indice .movil')?.insertAdjacentHTML('beforebegin', '<a class="movil" href="/proyecto-1/decision/">Decisión</a>'); }
     if (location.hash) $(location.hash)?.scrollIntoView();
   };
   $('#entrar').onclick = () => window.LoginCT?.entrar?.();

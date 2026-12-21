@@ -31,6 +31,16 @@ const V = {
   });
   if (d.carreras.reduce((x, c) => x + c[1] * c[2], 0) / 100 !== S.colegiatura) throw new Error('el promedio de las carreras no da la colegiatura');
 }
+// RLR · decisión: mismo cupo del modelo, comparado con uno más cómodo
+const DEC = {};
+{
+  const Q = { ...S.cupo, aulas: 0.45, m2Alumno: 2, ocupacion: 0.8 }, dec = (x) => n0(Math.round(x / 10) * 10), et = [['Un piso', 1, 0], ['Dos pisos', 2, 0], ['Todo el edificio de hoy', 3, 0], ['Dos pisos y edificio nuevo', 2, 1], ['Todo, con edificio nuevo', 3, 1]].map(([t, p, n]) => { const m = S.pisoM2 * p + (n ? d.nuevoM2 : 0), a = cupo(m, S.cupo).alumnos; return { t, a, c: cupo(m, Q).alumnos, k: cajones(a, m, S.cupo) }; });
+  const [u, dos, , , todo] = et, lug = cupo(S.pisoM2, S.cupo).lugares, gO = S.pisoM2 * S.remodelaCosto, gE = lug * S.equipoLugar, nE = cupo(d.nuevoM2, S.cupo), nT = d.nuevoM2 * S.obraNueva + nE.lugares * S.equipoLugar, meta = Math.round(dos.c / 100) * 100, p1 = (x) => +(x * 100).toFixed(0) + ' %';
+  Object.assign(V, { cajones: d.cajonesHay, hoy: dec(u.k.alcanza(d.cajonesHay)), c1: dec(u.c), a1: dec(u.a), c2: dec(dos.c), a2: dec(dos.a), c4: dec(todo.c), a4: dec(todo.a), k4: n0(todo.k.porTurno), m2caj: n0(Math.round(todo.k.porTurno * 28 / 100) * 100),
+    filasCupo: et.map((e) => `<tr${e === dos ? ' class="esta"' : ''}><th scope="row">${e.t}</th><td>${dec(e.a)}</td><td>${dec(e.c)}</td><td>${n0(e.k.porTurno)}</td></tr>`).join(''),
+    obraNueva: n0(nT / 1e6), gObra: M(gO), gEquipo: M(gE), gImpr: M((gO + gE) * 0.1), gTotal: M((gO + gE) * 1.1), gLugares: n0(lug), pisoAnio: M(u.a * S.colegiatura * S.mesesCobro * S.margen), c2Meta: n0(meta), tirC: p1(trato(S, d.trato, meta).tirOperacion), tir2: p1(trato(S, d.trato, 2000).tirOperacion) });
+  const x1 = (gO + gE) / u.a, x2 = nT / nE.alumnos; DEC.costo = { filas: [['Convertir el gimnasio', x1, '$' + dec(x1), 1], ['Edificio en las canchas', x2, '$' + dec(x2), 1]] };
+}
 const llena = (t) => t.replace(/\{\{(\w+)\}\}/g, (_, k) => { if (V[k] === undefined) throw new Error('falta ' + k); return V[k]; });
 let i = 0;
 const preguntas = `<section class="hoja-b"><p class="sello-b">Borrador, versión 2. 20 de diciembre de 2026.</p><h1>Lo que nos falta saber</h1><p class="lead">Contesta lo que sepas, en el orden que quieras. Un «no sé» también ayuda. Se guarda solo y lo vemos los dos.</p><p>Si tienes el documento, súbelo a la <a href="${preg.drive}" target="_blank" rel="noopener">carpeta compartida</a>.</p></section>
@@ -41,9 +51,12 @@ const listo = {
   borrador: { html: llena(lee('borrador.html')), geo, mapa: d.mapa, etiquetas: d.etiquetas, zonas: d.zonas, areas: d.areas, notaCupo: d.notaCupo, escenarios: d.escenarios.map(({ t, usa, nuevo, n, b }) => ({ t, usa, nuevo, n, x: b })) },
   sociedad: { html: lee('sociedad.html').replace('{{fideicomiso}}', lee('fideicomiso.html')), supuestos: S, trato: d.trato, nombres: d.nombres },
   preguntas: { html: preguntas, ids: preg.grupos.flatMap((g) => g.p.map((p) => p.id)) },
+  poblacion: { html: lee('poblacion.html'), ...JSON.parse(lee('poblacion.json')) },
+  decision: { html: llena(lee('decision.html')), graficas: DEC, para: Object.keys(JSON.parse(lee('acceso.json'))).filter((c) => JSON.parse(lee('decision-para.json')).includes(c)) },
   acceso: JSON.parse(lee('acceso.json')),
 };
 if (new Set(listo.preguntas.ids).size !== listo.preguntas.ids.length) throw new Error('pregunta repetida');
+if (!listo.decision.para.length) throw new Error('la decisión se quedó sin lectores');
 const donde = process.argv.includes('--local') ? ['--local'] : ['--remote'];
 const env = { ...process.env }; delete env.CLOUDFLARE_API_TOKEN; delete env.CLOUDFLARE_ACCOUNT_ID;
 const arma = process.argv.includes('--solo-armar');

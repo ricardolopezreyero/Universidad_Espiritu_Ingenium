@@ -125,3 +125,18 @@ textarea{display:block;width:100%;min-height:92px;padding:13px 15px;border:1.5px
 .tabla-w+p{margin-top:14px}.anual td{white-space:nowrap}.movil{display:none}.opc td:nth-child(3),.opc td:nth-child(4){width:11rem}
 @media(max-width:900px){.movil{display:inline}}
 @media(max-width:600px){.mapa{height:310px}.mapa:not(.cerca) .lugar{display:none}.pin.propia b,.pin.propia.izq b{left:0;right:auto;top:18px;transform:translateX(-50%)}.pin.opcion.izq.vendida b{left:13px;right:auto}}
+
+/* RLR · gráficas de población y decisión */
+.graf{position:relative;margin:6px 0 4px}.graf svg{display:block;width:100%;touch-action:pan-y}.graf text{font:500 14px "Hanken Grotesk",sans-serif;fill:var(--texto)}.graf .dicho{font-weight:700;fill:var(--tinta);paint-order:stroke;stroke:#fff;stroke-width:4px}
+.reja{stroke:#dfe7ea}.guia{visibility:hidden}.guia line{stroke:var(--tinta);stroke-width:1}.toca .guia{visibility:visible}
+.linea{fill:none;stroke-width:2.5;stroke-linejoin:round}.linea.s1{stroke:#1283a3}.linea.s2{stroke:var(--barro)}.linea.puntos{stroke-dasharray:7 6}
+.graf circle{stroke:#fff;stroke-width:2}.graf .s1:not(.linea),.clave .s1,.globo .s1,.barra i.s1{fill:#1283a3;background:#1283a3}.graf .s2:not(.linea),.clave .s2,.globo .s2,.barra i.s2{fill:#b04524;background:#b04524}.graf .s0,.clave .s0{fill:#b9c8ce;background:#b9c8ce}
+.toca .col:not(.sobre){opacity:.55}
+.globo{position:absolute;top:0;z-index:4;padding:9px 13px;border-radius:7px;background:var(--noche);color:#fff;font-size:.95rem;line-height:1.45;pointer-events:none;max-width:260px}.globo b,.globo span{display:block}.globo i,.clave i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.clave{display:flex;flex-wrap:wrap;gap:4px 24px;margin:0 0 8px;max-width:none}.clave i.puntos{height:0;width:20px;border-top:3px dashed #b04524;background:none;border-radius:0;vertical-align:4px}
+.pob figure{margin:10px 0 28px}.pob figcaption{font-weight:700;color:var(--tinta);font-size:1.08rem;margin:0 0 12px}.pob .blanca figure,.pob section figure{max-width:1060px}.nums{margin:8px 0 0}.nums table{max-width:560px}.nums thead th{text-align:right}.nums thead th:first-child{text-align:left}
+.pob .barra{grid-template-columns:15rem 1fr auto}.barra i[class^=s]{display:block}.pob .cuentas b{font-size:clamp(2.7rem,5vw,4.4rem)}
+.radios{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.radios th,.radios td{text-align:right!important;padding:12px 14px!important;border:0!important;border-bottom:1px solid var(--linea)!important;font-weight:400;white-space:nowrap}.radios th:first-child{text-align:left!important}.radios thead th{font-weight:600;color:var(--tinta);border-bottom:2px solid var(--tinta)!important;white-space:normal;vertical-align:bottom}.radios tbody th{font-weight:600;color:var(--tinta);white-space:normal}.radios .esta td,.radios .esta th{background:#fdf0d2;font-weight:700}.radios.corta{max-width:560px}
+.ruta{list-style:none;margin:0;padding:0}.ruta li{display:grid;grid-template-columns:11rem 1fr;gap:8px 32px;padding:22px 0;border-top:1px solid var(--linea)}.ruta b{color:var(--barro);font-size:1.12rem}.ruta h3{margin:0 0 .3em}.ruta p{margin:0}
+@media(max-width:900px){.pob .barra{grid-template-columns:8.6rem 1fr auto;gap:9px}.ruta li{grid-template-columns:minmax(0,1fr)}.radios th,.radios td{padding:10px 8px!important;font-size:.93rem!important}}
+@media(max-width:900px){.borrador .menu{position:static;flex-wrap:wrap;gap:10px 14px}.borrador .menu>a:not(.marca){order:5}.borrador .menu>a:not(.marca):first-of-type,.borrador .marca+a{margin-left:0}.borrador .menu:after{content:"";order:4;flex-basis:100%;height:0}.borrador .indice,.borrador .avance{top:0}.borrador #hoja section{scroll-margin-top:56px}}
