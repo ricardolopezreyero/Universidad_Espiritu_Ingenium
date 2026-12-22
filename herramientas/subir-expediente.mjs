@@ -23,7 +23,7 @@ const V = {
   const t2 = fondo(S7, { ...d.trato, costoCajon: 30000 }, S.meta);
   Object.assign(V, {
     marketing: M(q.marketing), prospectos: n0(T.prospectos), primeros: n0(T.primeros),
-    n2: n0(e2.n), n3: n0(k3), n6: n0(e4.n), kmX: km(yo, pt('Xochicalco')), kmU: km(yo, pt('UABC')), kmS: km(yo, pt('San Ysidro')), gente: '171',
+    n2: n0(e2.n), n3: n0(k3), n6: n0(e4.n), kmX: km(yo, pt('Xochicalco')), kmU: km(yo, pt('UABC')), kmS: km(yo, pt('San Ysidro')),
     m2D: '$' + n0(r.c.precio / Q.construido), pM: '$' + M(Q.unoUSD * S.tc), m2M: '$' + n0((Q.unoUSD * S.tc) / Q.unoM2), nM: n0(Math.round(cupo(Q.unoM2, S.cupo).alumnos / 10) * 10), m2P: '$' + n0(Q.dosMXN / Q.dosM2), pA: '$' + M(Q.tresUSD * S.tc),
     turno: n0(turno), caj2: n0(C.porTurno), caj2t: n0(C.todos), hay: 'Unos ' + d.cajonesHay, conHay: n0(Math.round(C1.alcanza(d.cajonesHay) / 10) * 10), caf: n0((turno / 3) * 1.3), wcM: 2 * g50, wcH: g50, ming: 3 * g50, salones: C.salones, bib: n0(turno * 0.1 * 2.3),
     prom3: '$' + n0(tres.reduce((x, c) => x + c[1] * c[2], 0) / tres.reduce((x, c) => x + c[2], 0)) + ' MXN',
@@ -31,6 +31,7 @@ const V = {
     tTotal: '$' + n0(T.total / 1e6), tCompra: M(T.compra), tOper: M(T.puesto), tAbrir: M(T.abrir), tTrabajo: M(T.trabajo), tCrecer: M(T.puesto - T.abrir - T.trabajo), servicios: M(q.servicios), equipoDir: M(q.equipoHumano + q.direccion), fideicomisoM: M(q.fideicomiso), impr2: M(q.imprevistos), menosCajon: n0((T.puesto - t2.puesto) / 1e6), personalidad: M(d.trato.personalidad), persona2: M(d.trato.personalidad / 2), iaM: M(q.ia), cajInicio: M(q.cajones), cajTotal: n0((q.cajones + T.suma('cajon')) / 1e6), fideicomiso: lee('fideicomiso.html'),
   });
   if (d.carreras.reduce((x, c) => x + c[1] * c[2], 0) / 100 !== d.trato.colegiatura) throw new Error('el promedio de las carreras no da la colegiatura');
+  if (Math.abs(tres.reduce((x, c) => x + c[1] * c[2], 0) / tres.reduce((x, c) => x + c[2], 0) / d.trato.colegiatura - d.trato.tarifaInicial) > 1e-4) throw new Error('la colegiatura inicial no sale de las tres primeras carreras');
 }
 // RLR · decisión: mismo cupo del modelo, comparado con uno más cómodo
 const DEC = {};
@@ -44,7 +45,7 @@ const DEC = {};
 }
 const llena = (t) => t.replace(/\{\{(\w+)\}\}/g, (_, k) => { if (V[k] === undefined) throw new Error('falta ' + k); return V[k]; });
 let i = 0;
-const preguntas = `<section class="hoja-b"><p class="sello-b">Borrador, versión 3. 20 de diciembre de 2026.</p><h1>Lo que nos falta saber</h1><p class="lead">Contesta lo que sepas, en el orden que quieras. Un «no sé» también ayuda. Se guarda solo y lo vemos los dos.</p><p>Si tienes el documento, súbelo a la <a href="${preg.drive}" target="_blank" rel="noopener">carpeta compartida</a>.</p></section>
+const preguntas = `<section class="hoja-b"><p class="sello-b">Borrador, versión 4. 22 de diciembre de 2026.</p><h1>Lo que nos falta saber</h1><p class="lead">Contesta lo que sepas, en el orden que quieras. Un «no sé» también ayuda. Se guarda solo y lo vemos los dos.</p><p>Si tienes el documento, súbelo a la <a href="${preg.drive}" target="_blank" rel="noopener">carpeta compartida</a>.</p></section>
 <div class="avance" role="status"><span id="avance"></span><div><i id="barra"></i></div></div>` + preg.grupos.map((g) => `<section class="grupo"><h2>${g.t}</h2>${g.x ? `<p class="intro">${g.x}</p>` : ''}${g.p.map((p) => `<article class="cuestion"><div><h3><label for="q-${p.id}"><span>${++i}.</span> ${p.q}</label></h3><p>${p.por}</p>${p.hay ? `<p class="hay"><b>Lo que tenemos:</b> ${p.hay}</p>` : ''}${p.doc ? `<p class="hay"><b>Documento que ayuda:</b> ${p.doc}</p>` : ''}</div><div><textarea id="q-${p.id}" data-id="${p.id}" maxlength="6000" placeholder="Tu respuesta"></textarea><p class="estado" aria-live="polite"></p></div></article>`).join('')}</section>`).join('') + '<section class="cierre-b"><h2>Eso es todo</h2><p>Puedes regresar cuando quieras a completar o corregir.</p><a class="boton" href="/proyecto-1/borrador/">Volver al borrador</a></section>';
 
 const listo = {

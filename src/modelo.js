@@ -23,8 +23,9 @@ export function cupo(m2, c) {
   return { m2, aulas, lugares, alumnos: Math.floor(lugares * c.turnos * c.ocupacion) };
 }
 
-export function tir(f) {
-  const v = (r) => f.reduce((a, x, t) => a + x / (1 + r) ** t, 0);
+// «antes»: años entre que se pone el dinero y el día que se abre. Los flujos de cada año se cuentan al cierre.
+export function tir(f, antes = 0) {
+  const v = (r) => f.reduce((a, x, t) => a + x / (1 + r) ** (t ? t + antes : 0), 0);
   if (!(f.some((x) => x < 0) && f.some((x) => x > 0))) return null;
   let a = -0.95, b = 5;
   if (v(a) * v(b) > 0) return null;
@@ -85,7 +86,7 @@ export function corrida(s, meta) {
   const flujos = [-inicial, ...filas.map((f) => f.flujo)]; flujos[anios] += valor - filas[anios - 1].saldo;
   const inv = flujos.map((x) => (x < 0 ? x : x * s.parte));
   let suma = -inicial, regreso = null; filas.forEach((f) => { suma += f.flujo < 0 ? f.flujo : f.flujo * s.parte; if (regreso === null && suma >= 0) regreso = f.anio; });
-  return { c, arranque: a, compra, obra: hecho, crecer, inicial, hoyo: -hoyo, creceConCapital, trabajo, capital: inicial - hoyo, filas, valor, tirProyecto: tir(flujos), tirInversionista: tir(inv), regreso };
+  return { c, arranque: a, compra, obra: hecho, crecer, inicial, hoyo: -hoyo, creceConCapital, trabajo, capital: inicial - hoyo, filas, valor, tirProyecto: tir(flujos, s.mesesPrevios / 12), tirInversionista: tir(inv, s.mesesPrevios / 12), regreso };
 }
 
 // alumnos meta para que el inversionista gane al menos «objetivo» al año
@@ -97,11 +98,12 @@ export function metaPara(s, objetivo) {
 // RLR · un solo fideicomiso: el inmueble, la universidad y el estacionamiento adentro, y cada quien con su porcentaje.
 // Orden: gastos y sueldo → honorarios de los dos fundadores → impuestos → obra → fondo de tecnología → pago preferente de la propiedad → devolución a la operación (con un adelanto a los fundadores) → porcentajes.
 export function fondo(s, t, meta) {
-  const rampa = (y) => (t.rampa || RAMPA)[Math.min(y - 1, 4)];
-  const c = credito(s), a = arranque(s, meta), compra = c.precio * (1 + s.cierre), P = t.partes;
-  const piso = (y) => obra(s, meta * rampa(y)).pisos, pide = (y) => cajones(meta * rampa(y), s.pisoM2 * piso(y), s.cupo).porTurno;
+  // lo que se cobra sale del promedio del año; los pisos y los cajones, del mes con más estudiantes
+  const rampa = (y) => (t.rampa || RAMPA)[Math.min(y - 1, 4)], pico = (y) => Math.max(rampa(y), (t.pico || t.rampa || RAMPA)[Math.min(y - 1, 4)]);
+  const c = credito(s), a = arranque(s, meta), compra = c.precio * (1 + s.cierre), P = t.partes, previo = s.mesesPrevios / 12;
+  const ob = (y) => obra(s, meta * pico(y)), pide = (y) => { const o = ob(y); return cajones(meta * pico(y), s.pisoM2 * o.pisos + o.nuevaM2, s.cupo).porTurno; };
   const l = { ...a.lineas }; delete l.creditoPrevio; delete l.imprevistos;
-  const nuevos1 = t.nuevos ? t.nuevos[0] : a.primeros; l.marketing = (nuevos1 / s.conversion) * s.costoProspecto + s.marca;
+  const nuevos1 = t.nuevos ? Math.round((t.nuevos[0] * meta) / (t.metaNuevos || meta)) : a.primeros; l.marketing = (nuevos1 / s.conversion) * s.costoProspecto + s.marca;
   let hay = Math.max(t.cajonesHay, pide(1)); // los cajones del primer año se hacen antes de abrir
   Object.assign(l, { servicios: t.servicios, personalidad: t.personalidad, ia: t.ia, cajones: (hay - t.cajonesHay) * t.costoCajon, direccion: t.sueldoDirector * s.mesesPrevios, fideicomiso: t.fideicomiso });
   l.imprevistos = Object.values(l).reduce((x, y) => x + y, 0) * s.imprevistos;
@@ -109,30 +111,32 @@ export function fondo(s, t, meta) {
   let hecho = obra(s, 1), activo = l.instalaciones + l.equipamiento + l.servicios + l.personalidad + l.ia + l.cajones, puesto = abrir, devuelto = 0, perdida = abrir - activo, debe = (compra * t.preferente * s.mesesPrevios) / 12, trabajo = 0;
   const filas = [];
   for (let y = 1; y <= 10; y++) {
-    const k = (1 + s.aumento) ** (y - 1), r = rampa(y), full = meta * s.colegiatura * s.mesesCobro * k, ingreso = full * r;
+    const k = (1 + s.aumento) ** (y - 1), r = rampa(y), full = meta * s.colegiatura * s.mesesCobro * k, ingreso = full * r * (y < 3 ? t.tarifaInicial || 1 : 1);
     const otros = (t.rentas * 12 + hay * t.usoCajon * t.cuotaCajon * t.diasCajon * s.cupo.turnos + (y > 2 ? t.sabado * t.cuotaSabado * 12 * t.margenSabado * Math.min(1, (y - 2) / 3) : 0)) * k;
     const operacion = ingreso * (1 - s.variable) - full * (1 - s.margen - s.variable) * (s.fijoMinimo + (1 - s.fijoMinimo) * r) + otros, honorario = ingreso * (y < 4 ? t.honorarioArranque : y === 4 ? (t.honorarioArranque + t.honorario) / 2 : t.honorario), sueldo = t.sueldoDirector * 12 * k;
     const ebitda = operacion - 2 * honorario - sueldo;
-    const sig = obra(s, meta * rampa(y + 1)), dp = Math.max(0, sig.pisos - hecho.pisos), dn = Math.max(0, sig.nuevaM2 - hecho.nuevaM2), nuevos = Math.max(0, pide(y + 1) - hay); hecho = sig;
-    const pisos = (dp * (s.pisoM2 * s.remodelaCosto + equipoPiso(s) + t.personalidad / 2) + dn * s.obraNueva + (dn / s.pisoM2) * equipoPiso(s)) * k, cajon = nuevos * t.costoCajon * k, inversion = pisos + cajon; hay += nuevos; activo += inversion;
-    const antes = ebitda - activo / 10; let isr = 0; if (antes < 0) perdida -= antes; else { const usa = Math.min(perdida, antes); perdida -= usa; isr = (antes - usa) * t.isr; }
-    const libre = ebitda - isr - inversion, f = { anio: y, alumnos: Math.round(meta * r), cajones: hay, ingreso, otros, ebitda, honorario, sueldo, pisos, cajon, inversion, isr, libre, fondo: 0, propiedad: 0, operador: 0, fundador: 0 };
+    const sig = ob(y + 1), dp = Math.max(0, sig.pisos - hecho.pisos), dn = Math.max(0, sig.nuevaM2 - hecho.nuevaM2), nuevos = Math.max(0, pide(y + 1) - hay); hecho = sig;
+    const pisos = (dp * (s.pisoM2 * s.remodelaCosto + equipoPiso(s) + t.personalidad / 2) + dn * s.obraNueva + (dn / s.pisoM2) * equipoPiso(s)) * k, cajon = nuevos * t.costoCajon * k, inversion = pisos + cajon;
+    // la obra de este año se usa, y se deduce, desde el siguiente. El reparto a trabajadores no aplica el primer año y se deduce del ISR.
+    const antes = ebitda - activo / 10; let isr = 0, ptu = 0; if (antes < 0) perdida -= antes; else { ptu = y > 1 ? antes * (t.ptu || 0) : 0; const usa = Math.min(perdida, antes - ptu); perdida -= usa; isr = (antes - ptu - usa) * t.isr; }
+    hay += nuevos; activo += inversion;
+    const libre = ebitda - ptu - isr - inversion, f = { anio: y, alumnos: Math.round(meta * r), cajones: hay, pico: Math.round(meta * pico(y)), ingreso, otros, ebitda, honorario, sueldo, pisos, cajon, inversion, isr, ptu, libre, fondo: 0, propiedad: 0, operador: 0, fundador: 0 };
     debe += compra * t.preferente;
     if (libre < 0) { f.operador = libre; puesto -= libre; trabajo += Math.max(0, -libre - inversion); }
     else {
       f.fondo = libre * t.reinversion; let q = libre - f.fondo;
       f.propiedad = Math.min(q, debe); debe -= f.propiedad; q -= f.propiedad;
-      const pend = Math.max(0, puesto - devuelto), previo = Math.min(q, pend / (1 - 2 * t.adelanto)); f.operador = previo * (1 - 2 * t.adelanto); devuelto += f.operador; f.fundador = previo * t.adelanto; q -= previo;
+      const pend = Math.max(0, puesto - devuelto), dev = Math.min(q, pend / (1 - 2 * t.adelanto)); f.operador = dev * (1 - 2 * t.adelanto); devuelto += f.operador; f.fundador = dev * t.adelanto; q -= dev;
       f.propiedad += q * P.propiedad; f.operador += q * P.operacion; f.fundador += q * P.fundador;
     }
-    f.pendiente = Math.max(0, puesto - devuelto); f.debe = debe; f.valor = Math.max(0, ebitda) * t.multiplo; filas.push(f);
+    f.pendiente = Math.max(0, puesto - devuelto); f.debe = debe; f.valor = Math.max(0, (ebitda + (filas.length ? filas[y - 2].ebitda : ebitda)) / 2) * t.multiplo; filas.push(f);
   }
-  const inmueble = c.precio * (1 + s.aumento) ** 10, u = filas[9], valor = Math.max(u.valor, inmueble) - u.debe;
-  // al salir, la propiedad no recibe menos de lo que puso
-  const suya = Math.max(compra, valor * P.propiedad), resto = Math.max(0, valor - suya) / (1 - P.propiedad), sale = { propiedad: suya + u.debe, operacion: resto * P.operacion, fundador: resto * P.fundador };
+  const inmueble = c.precio * (1 + s.aumento) ** 10, u = filas[9], venta = Math.max(u.valor, inmueble) * (1 - (t.costoVenta || 0)), prefiere = Math.min(venta, u.debe), valor = venta - prefiere;
+  // al salir, la propiedad recupera lo que puso, hasta donde alcance la venta
+  const suya = Math.min(valor, Math.max(compra, valor * P.propiedad)), resto = (valor - suya) / (1 - P.propiedad), sale = { propiedad: suya + prefiere, operacion: resto * P.operacion, fundador: resto * P.fundador };
   const fl = (q, ini, fin) => { const x = [-ini, ...filas.map((f) => f[q])]; x[10] += fin; return x; };
   const rec = filas.find((f) => f.pendiente < 1 && f.libre > 0);
-  return { c, compra, lineas: l, abrir, trabajo, puesto, total: compra + puesto, filas, primeros: nuevos1, prospectos: nuevos1 / s.conversion, inmueble, valor, sale, regreso: rec ? rec.anio : null, tirPropiedad: tir(fl('propiedad', compra, sale.propiedad)), tirOperacion: tir(fl('operador', abrir, sale.operacion)), tirSinVender: tir(fl('operador', abrir, 0)), suma: (q) => filas.reduce((x, f) => x + f[q], 0) };
+  return { c, compra, lineas: l, abrir, trabajo, puesto, total: compra + puesto, filas, venta, primeros: nuevos1, prospectos: nuevos1 / s.conversion, inmueble, valor, sale, regreso: rec ? rec.anio : null, tirPropiedad: tir(fl('propiedad', compra, sale.propiedad), previo), tirOperacion: tir(fl('operador', abrir, sale.operacion), previo), tirSinVender: tir(fl('operador', abrir, 0), previo), suma: (q) => filas.reduce((x, f) => x + f[q], 0) };
 }
 
 // RLR · cajones que pide el reglamento de Tijuana (art. 112) a educación superior: director, uno por cada 3 estudiantes, uno por salón y uno por cada 30 m² de lo demás.
@@ -140,3 +144,10 @@ export function cajones(alumnos, m2, k, porSalon = 40) {
   const { lugares, aulas = m2 * k.aulas } = cupo(m2, k), salones = Math.ceil(lugares / porSalon), fijos = 1 + salones + Math.ceil((m2 - aulas) / 30);
   return { salones, fijos, porTurno: fijos + Math.ceil(alumnos / k.turnos / 3), todos: fijos + Math.ceil(alumnos / 3), alcanza: (hay) => Math.max(0, Math.floor((hay - fijos) * 3 * k.turnos)) };
 }
+
+// RLR · estudiantes al cierre de cada año si entran tantos nuevos, si sigue tal parte cada año y si la carrera dura tantos cuatrimestres. «sostiene» dice cuántos nuevos al año mantienen una meta.
+export function cohortes(nuevos, sigue, dura = 10, entradas = [5 / 11, 3 / 11, 3 / 11]) {
+  const q = sigue ** (1 / 3); let g = [];
+  return nuevos.map((n) => { for (const e of entradas) { g = g.map(([x, k]) => [x * q, k + 1]).filter(([, k]) => k < dura); g.push([n * e, 0]); } return Math.round(g.reduce((a, [x]) => a + x, 0)); });
+}
+export const sostiene = (meta, sigue, dura = 10) => { let s = 0; for (let k = 0; k < dura; k++) s += sigue ** (k / 3); return (meta / s) * 3; };

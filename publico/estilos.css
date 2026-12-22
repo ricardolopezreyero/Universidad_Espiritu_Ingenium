@@ -148,3 +148,6 @@ textarea{display:block;width:100%;min-height:92px;padding:13px 15px;border:1.5px
 .hito{cursor:pointer}.hito:hover{background:var(--claro)!important}.hito.puerta .punto{background:var(--barro)}.hito.hecho .punto{background:#2e7d4f}.hito.hecho small{color:#22623c;font-weight:700}
 .anos{list-style:none;margin:0;padding:0;border-top:1px solid var(--linea)}.anos li{display:grid;grid-template-columns:9rem 1fr;gap:20px;padding:20px 0;border-bottom:1px solid var(--linea)}.anos li>b{color:var(--barro);font-family:Marcellus,serif;font-weight:400;font-size:1.5rem}.anos h3,.anos p{margin:0}
 @media(max-width:700px){#carta .fila{grid-template-columns:minmax(0,1fr);gap:0;padding-bottom:10px}#carta .fila>span{padding:9px 0 2px}#carta .cabeza>span{display:none}.anos li{grid-template-columns:minmax(0,1fr);gap:4px}}
+
+#casos tbody th { min-width: 15rem; }
+@media (max-width: 640px) { #casos tbody th { min-width: 9rem; } }

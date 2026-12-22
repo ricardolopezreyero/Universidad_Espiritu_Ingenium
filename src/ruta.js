@@ -4,7 +4,7 @@ const _RLR = 'Ricardo López Reyero', _k = 'EYE', _rev = 181220, LL = 'universid
 const f = (s) => new Date(s + 'T12:00:00Z').getTime(), dm = (t, o = { day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString('es-MX', { ...o, timeZone: 'UTC' }).replace('.', '');
 entrar('/api/ruta', (D) => {
   let s = 0; try { s = Math.min(26, Math.max(0, +localStorage.getItem(LL) || 0)); } catch {}
-  const hechos = D.hechos || {}, entradas = D.entradas.map(f), base = entradas[0], r = $('#retraso');
+  const hechos = D.hechos || {}, guardando = new Set(), entradas = D.entradas.map(f), base = entradas[0], r = $('#retraso');
   const pinta = () => {
     const extra = s * 7 * DIA, abre = entradas.find((e) => e + D.holgura * 7 * DIA >= base + extra) ?? entradas.at(-1);
     const X = D.tareas.map((t) => { const m = t.mueve ? extra : 0; let i = f(t.i) + m, z = t.f ? f(t.f) + m : null; if (t.apertura) i = abre; if (t.hasta) z = abre - 3 * DIA; return { ...t, i, z }; });
@@ -19,9 +19,9 @@ entrar('/api/ruta', (D) => {
   };
   r.oninput = () => { s = +r.value; try { localStorage.setItem(LL, s); } catch {} pinta(); };
   $('#carta').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-h]'); if (!b) return; const id = b.dataset.h, antes = hechos[id];
+    const b = e.target.closest('[data-h]'); if (!b || guardando.has(b.dataset.h)) return; const id = b.dataset.h, antes = hechos[id]; guardando.add(id);
     if (antes) delete hechos[id]; else hechos[id] = {}; pinta(); $(`[data-h=${id}]`).focus();
-    try { const x = await pide('/api/hito', { method: 'POST', body: JSON.stringify({ id, hecho: !antes }) }); if (!x.ok) throw 0; } catch { if (antes) hechos[id] = antes; else delete hechos[id]; pinta(); $('#lRetraso').textContent = 'No se guardó el hito. Intenta otra vez.'; }
+    try { const x = await pide('/api/hito', { method: 'POST', body: JSON.stringify({ id, hecho: !antes }) }); if (!x.ok) throw 0; } catch { if (antes) hechos[id] = antes; else delete hechos[id]; pinta(); $('#lRetraso').textContent = 'No se guardó el hito. Intenta otra vez.'; } finally { guardando.delete(id); }
   });
   pinta();
 });

@@ -1,1 +1,1 @@
-import{a as t,b as i,c}from"./parte-AEJTFR5C.js";import{b as r,e as s}from"./parte-OT4YDKHF.js";s("/api/poblacion",e=>{let n={lineas:t,columnas:i,barras:(a,o)=>c(a,o.filas)};r("[data-g]").forEach(a=>{let o=e.graficas[a.dataset.g];n[o.tipo](a,o)})});
+import{a as t,b as i,c}from"./parte-AEJTFR5C.js";import{b as r,e as s}from"./parte-OBGTW4GO.js";s("/api/poblacion",e=>{let n={lineas:t,columnas:i,barras:(a,o)=>c(a,o.filas)};r("[data-g]").forEach(a=>{let o=e.graficas[a.dataset.g];n[o.tipo](a,o)})});

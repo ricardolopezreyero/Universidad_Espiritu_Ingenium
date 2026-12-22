@@ -17,5 +17,7 @@ export function entrar(ruta, abrir) {
     if (location.hash) $(location.hash)?.scrollIntoView();
   };
   $('#entrar').onclick = () => window.LoginCT?.entrar?.();
-  addEventListener('load', () => { window.LoginCT?.al?.(() => cargar()); cargar(); });
+  addEventListener('load', () => { window.LoginCT?.al?.(async () => { if (!abierto) cargar(); else if (!(await pase())) location.reload(); }); cargar(); });
+  // si alguien cierra su Login, la página privada no se queda abierta al regresar con «atrás»
+  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 }
