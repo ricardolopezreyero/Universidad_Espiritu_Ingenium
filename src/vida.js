@@ -1,81 +1,239 @@
 // RLR · lo que se mueve en el modelo 3D: gente caminando, jugadores, ping pong, coches y bandera. Ricardo López Reyero
 import * as T from 'three';
-const _RLR = 'Ricardo López Reyero';
-let s = 23; const az = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646, uno = (a) => a[Math.floor(az() * a.length)];
-const ROPA = [0x2a5a6c, 0x8e4634, 0xb98f45, 0x2f3b47, 0xdcd8cc, 0x55694a, 0x5d4d68, 0xaeb8bc, 0x34527e, 0x23262a, 0xe6e4de], PIEL = [0xc99a78, 0xb98463, 0xe0b594, 0x9a6b4d], PELO = [0x1f1713, 0x3a261b, 0x5a3b24, 0x121212], PANT = [0x2b3a46, 0x3c5d80, 0x20262b, 0x8a7b66];
+import { personas } from './personas.js';
+const {PI,sin,cos,abs,min,max,atan2}=Math;
+const tau=2*PI, suave=T.MathUtils.smoothstep, V=()=>new T.Vector3();
+const colores=[0x274654,0x983f35,0xb68536,0x3b4853,0xe6decc,0x52624b,0x795364,0x94a5ac,0x34527e,0x242429,0xe9e7df,0x7c9381];
 
-// RLR · una ruta es una línea por donde se camina; «ida» regresa por el mismo lado, «vuelta» da la vuelta
-function ruta(p, { y = 0.1, piso = 0, vuelta = false, ancho = 0.7 } = {}) {
-  const q = vuelta ? [...p, p[0]] : p, L = [0]; for (let i = 1; i < q.length; i++) L.push(L[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
-  const total = L.at(-1);
-  return { y, piso, ancho, total, en(d, lado, o) {
-    let t, sen = 1; if (vuelta) t = ((d % total) + total) % total; else { const m = ((d % (2 * total)) + 2 * total) % (2 * total); if (m > total) { t = 2 * total - m; sen = -1; } else t = m; }
-    let i = 1; while (i < L.length - 1 && L[i] < t) i++; const k = (t - L[i - 1]) / (L[i] - L[i - 1] || 1), a = q[i - 1], b = q[i], dx = (b[0] - a[0]) / (L[i] - L[i - 1] || 1), dz = (b[1] - a[1]) / (L[i] - L[i - 1] || 1);
-    o.x = a[0] + (b[0] - a[0]) * k - dz * lado * sen; o.z = a[1] + (b[1] - a[1]) * k + dx * lado * sen; o.r = Math.atan2(dx * sen, dz * sen); return o;
-  } };
+// Tabla de longitud de arco. La misma curva determina el rumbo y dónde se planta cada pie.
+function ruta(p,{y=.06,piso=0,vuelta=false,calle=false}={}) {
+  const trazo=new T.CatmullRomCurve3(p.map(([x,z])=>new T.Vector3(x,0,z)),vuelta);
+  const total=trazo.getLength(), n=Math.ceil(total*4), pts=trazo.getSpacedPoints(n);
+  const rumbos=pts.map((a,i)=>{
+    const u=pts[i-1]||pts[vuelta?n-1:0],v=pts[i+1]||pts[vuelta?1:n];
+    return atan2(v.x-u.x,v.z-u.z);
+  });
+  return {total,y,piso,vuelta,en(d,lado,o,radio=lado) {
+    const l=vuelta?total:2*total;
+    let t=T.MathUtils.euclideanModulo(d,l);
+    const regresa=t>total;
+    if(regresa) t=l-t;
+    let giro=regresa?PI:0;
+    if(!vuelta&&!calle) {
+      // En los extremos, media circunferencia a la misma velocidad.
+      const orilla=min(t,total-t), arco=min(total*.32,PI*radio/2);
+      if(orilla<arco) {
+        giro+=(regresa?-1:1)*(t<total/2?-1:1)*(1-orilla/arco)*PI/2;
+        t=t<total/2?arco:total-arco;
+      }
+    }
+    const u=min(n-.0001,n*t/total), i=u|0;
+    const a=pts[i],b=pts[i+1],k=u-i, delta=rumbos[i+1]-rumbos[i];
+    o.r=rumbos[i]+k*(delta>PI?delta-tau:delta<-PI?delta+tau:delta)+giro;
+    o.x=a.x+(b.x-a.x)*k-cos(o.r)*lado;
+    o.z=a.z+(b.z-a.z)*k+sin(o.r)*lado;
+  }};
 }
 
-export function vida({ cuerpo, movil, quietos, canchas, mesas, pasillos, calle, banqueta, tapado, H }) {
-  const g = new T.Group(), gente = [];
-  const alta = (x) => gente.push({ e: 0.93 + az() * 0.13, f: az() * 6.28, ropa: uno(ROPA), piel: uno(PIEL), pelo: uno(PELO), pant: uno(PANT), mochila: az() > 0.45, piso: 0, ...x });
-  const camina = (r, n) => { for (let i = 0; i < n; i++) { const d = az() * r.total * 2, lado = (0.25 + az()) * r.ancho; alta({ t: 'camina', r, d, lado, v: 1.05 + az() * 0.5, piso: r.piso }); if (az() > 0.55) alta({ t: 'camina', r, d: d + 0.15, lado: lado + 0.62, v: gente.at(-1).v, piso: r.piso }); } };
-  camina(ruta([[-33.4, 23], [-27.4, 17.4], [-6, 19.6], [1, 20.3], [8, 21.2], [14.8, 20.8], [18.4, 23.6], [23, 22.4], [36, 22.6], [49, 23.2], [55.6, 18.6], [59.4, 6], [60.8, -5]]), 20);
-  camina(ruta([[20.8, -15], [18.9, -10.6], [18.2, 6], [17.8, 8.6]]), 5);
-  camina(ruta([[7, -34.5], [20, -32], [28, -29.6], [28, -24], [26.4, -18.8], [24.4, -19.2], [23.4, -28.4], [8.4, -31.8]], { vuelta: true }), 11);
-  camina(ruta(banqueta, { ancho: 0.35, y: -0.5 }), 9);
-  camina(ruta([[14.2, 18.9], [-27, 15.9]], { ancho: 0.4 }), 5);
-  camina(ruta([[10.5, -4.6], [9.7, 10.6]], { y: 0.42, piso: 4, ancho: 0.4 }), 5);
-  for (const k of [1, 2, 3]) for (const p of pasillos) camina(ruta(p, { y: 0.32, piso: k, ancho: 0.45 }), 5);
-  quietos.forEach(([x, z, y]) => alta({ t: 'quieto', x, z, y, r: az() * 6.28 }));
-  canchas.forEach(([cx, cz, w, l, n], c) => { for (let i = 0; i < n; i++) alta({ t: 'juega', cx, cz, w, l, a: 0.33 + az() * 0.22, b: 0.27 + az() * 0.2, f2: az() * 6.28, mochila: false, c, ropa: i % 2 ? 0xf6f5f0 : [0xb9512f, 0xf2b134, 0x1b3f52][c], pant: i % 2 ? 0xf6f5f0 : 0x20262b }); });
-  mesas.forEach(([x, z], m) => { for (const l of [-1, 1]) alta({ t: 'ping', x: x + l * 2.05, z, l, m, r: l < 0 ? Math.PI / 2 : -Math.PI / 2, mochila: false }); });
+export function vida({ cuerpo,movil,quietos,canchas,mesas,pasillos,calle,banqueta,tapado,nivel=2 }) {
+  let semilla=23;
+  const az=()=>((semilla=semilla*16807%2147483647)-1)/2147483646;
+  const uno=a=>a[Math.floor(az()*a.length)];
+  const g=new T.Group(), gente=[], baloncesto=[], pong=[];
+  function alta(id,tipo,op) {
+    const e=(id%2?.894:.949)+az()*.124;
+    const p={id,tipo,e,sx:e*(.888+.239*az()),f:az()*tau,fase:0,estilo:az(),gesto:az()>.5?1:-1,
+      ropa:uno(colores),piel:uno([0xce906b,0x9d6142,0xe3ad86,0xc58562,0xb97851,0xd79f7d,0xad704e,0xf0c4a2]),
+      pelo:uno([0x241914,0x39251d,0x543526,0x191514,0x26201d]),pant:uno([0x2c3a47,0x3e5771,0x202327,0x937e64,0x2b3e52]),
+      bolsa:uno([0x213c49,0x25262c,0x884132,0x445343]),vivo:uno([0xd5d0c8,0x27323f,0xc28c53]),
+      tenis:uno([0xe2dfd6,0x23252b,0x30384c,0xa4a4a2]),r:0,piso:0,y:.06,...op};
+    p.longitud=p.e*(p.corre?1.916:1.238+.146*p.estilo);
+    gente.push(p);
+    return p;
+  }
+  const flujo=(camino,n,ancho=.43)=>{
+    for(let i=0;i<n;i++) {
+      const d=(i+.2+.45*az())*camino.total*(camino.vuelta?1:2)/n;
+      const v=1.154+.08*(n%3);
+      const separacion=max(.269,ancho*(.77+.34*az()));
+      const altaC=(d,lado)=>alta(Math.floor(8*az()),'camina',{ruta:camino,d,lado,v,piso:camino.piso,y:camino.y,grupo:i});
+      const a=altaC(d,separacion);
+      if(az()<.33&&ancho>.298) {
+        const b=altaC(d+.138,separacion+.649);
+        a.radio=b.radio=separacion+.325;
+      }
+    }
+  };
+  flujo(ruta([[-32,22.7],[-29.4,20.34],[-26.2,18.04],[-23.9,18.41],[-21.4,19.02],[-19.1,19.24],[-13.7,19.55],
+    [-6,19.97],[.8,20.27],[8,20.92],[14.6,20.8],[18.4,22.5],[22,22.85],[27.75,20.53],
+    [35,21.04],[42.7,21.2],[49,22.5],[55.1,18.6],[57.77,10.4],[59.55,4.8],[59.67,1],[60.483,-2.1],[60.35,-4.8]]),17,.292);
+  flujo(ruta([[20.4,-14.7],[19.9,-10.6],[18.75,-6],[18.48,5],[18.14,8.29]]),4,.305);
+  flujo(ruta([[7,-34.5],[19,-32],[25.9,-30.27],[27.4,-26.9],[27.55,-19.66],
+    [25.7,-18],[20.43,-17.4],[20.3,-26.6],[9,-31.6]],{vuelta:true}),8,.267);
+  flujo(ruta(banqueta,{y:-.5}),9,.264);
+  flujo(ruta([[14.2,18.5],[-27,15.65]]),5,.376);
+  flujo(ruta([[10.24,-4.43],[10.26,4.72],[10.67,6.6],[10.6,10.36]],{y:.42,piso:4}),3,.255);
+  for(const k of [1,2,3]) for(const p of pasillos) flujo(ruta(p,{y:.3,piso:k}),5,.356);
 
-  // cada parte del cuerpo es una sola malla repetida
-  const mat = () => new T.MeshStandardMaterial({ roughness: 0.85 }), N = gente.length, P = {};
-  const parte = (n, geo, col) => { const m = new T.InstancedMesh(geo, mat(), N); m.frustumCulled = false; const c = new T.Color(); gente.forEach((p, i) => m.setColorAt(i, c.set(col(p)))); P[n] = m; g.add(m); };
-  parte('torso', cuerpo.torso, (p) => p.ropa); parte('cabeza', cuerpo.cabeza, (p) => p.piel); parte('pelo', cuerpo.pelo, (p) => p.pelo);
-  const { pierna, brazo } = cuerpo;
-  parte('pi', pierna, (p) => p.pant); parte('pd', pierna, (p) => p.pant); parte('bi', brazo, (p) => p.ropa); parte('bd', brazo, (p) => p.ropa); parte('mochila', cuerpo.mochila, (p) => uno([0x24404f, 0x2b2d30, 0x7c3a2c, 0x4b5a3f]));
-  const sombra = new T.InstancedMesh(new T.CircleGeometry(0.34, 14).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x14262f, transparent: true, opacity: 0.24, depthWrite: false }), N); sombra.frustumCulled = false; g.add(sombra);
-  const B = new T.Matrix4(), X = new T.Matrix4(), M = new T.Matrix4(), cero = new T.Matrix4().makeScale(0, 0, 0), o = {};
-  const pon = (n, i, x, y, z, rx = 0) => { X.makeRotationX(rx).setPosition(x, y, z); P[n].setMatrixAt(i, M.multiplyMatrices(B, X)); };
+  // Parejas que conversan, gente con teléfono y asientos que acompañan a la terraza.
+  for(let i=0;i<quietos.length;i++) {
+    let [x,z]=quietos[i];
+    if(i===0||i===7||i===12||i>=19) continue;
+    if(i===1) { x=27.32;z=21.71; }
+    if(i>=8&&i<=11) z=21.37+.18*sin(i);
+    if(i===13||i===14) z=20.38;
+    if(i===2||i===3) z=22.39;
+    if(i===18) z=22.66;
+    if(i===15) { x=1.36;z=21.34; }
+    if(i===16) { x=2.32;z=21.4; }
+    if(i===17) { x=28.33;z=21.61; }
+    const solo=i===3||i===6||i===10||i===18;
+    const p=alta(solo?8+(i%2):i===17?6:[1,3,0,6,4,5,2,7][i%8],solo?'quieto':'habla',{x,z,r:solo?2.6+.8*az():az()*tau});
+    if(i===17) {p.ropa=0x37463b;p.vivo=0xd9d3c7;}
+    if(i===1) {p.ropa=0x964f3b;p.vivo=0xe2dfd7;}
+  }
+  const grupos=gente.filter(p=>p.tipo==='habla');
+  for(const p of grupos) {
+    if(p.par)continue;
+    const dist=q=>Math.hypot(q.x-p.x,q.z-p.z);
+    const a=grupos.filter(q=>q!==p&&!q.par).sort((a,b)=>dist(a)-dist(b))[0];
+    if(!a||dist(a)>3.32) {p.r=PI+.4;p.tipo='quieto';continue;}
+    if(dist(a)>1.56||dist(a)<.9) a.x=p.x+Math.sign(a.x-p.x)*1.097;
+    p.r=atan2(a.x-p.x,a.z-p.z);a.r=p.r+PI;
+    p.par=a.par=true;
+  }
+  for(const [x,z,ang=-.08] of [[-20.4,17.9],[-8,18.8],[3.6,19.8],[22,24.6],[59.3,-2,-1.87],[56.8,10.4,-1.87]])
+    alta(uno([5,6,8,9]),'sienta',{x,z,r:ang,y:x>50?.1:.06});
+  for(const z of [-3.6,.6,4.8,9]) for(const s of [-1,1])
+    alta(uno([6,0,8,9]),'sienta',{x:12-z*.08,z:z+1.6+.887*s,r:s>0?PI:0,piso:4,y:.42});
+  for(const [x,z] of [[28.9,-23.1],[30.8,-21.2],[24.2,23.8],[42.9,24.7]]) for(const s of [-1,1])
+    alta(uno([6,8,9]),'sienta',{x:x-.04*s,z:z+.668*s,r:s>0?PI-.067:-.067,y:z>0?.025:.06});
 
-  // pelotas: una por cancha y una por mesa
-  const pel = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), mat(), canchas.length + mesas.length); pel.frustumCulled = false; { const c = new T.Color(); for (let i = 0; i < pel.count; i++) pel.setColorAt(i, c.set(i < canchas.length ? 0xd9762f : 0xffffff)); } g.add(pel);
+  // Un tiro, un rebote y un pase por cancha. Los demás recorren carriles de entrenamiento.
+  canchas.forEach(([cx,cz,w,l,n],c)=>{
+    const [tx,tz,signo]=[[34.9,-7.42,-1],[47.4,18.72,1],[23.4,-10.22,-1]][c];
+    const equipo=(i)=>({y:.101,cancha:true,numero:i+2,ropa:i%2?[0x1d385c,0x772631,0x14443d][c]:[0xb24729,0xb78428,0x316787][c],
+      pant:i%2?0x17263b:0x232c38,vivo:i%2?0xefe2bf:0xf7e4d7});
+    const a=alta(10+c%2,'tira',{...equipo(0),x:tx-.36,z:tz-signo*4.95,r:atan2(.36,signo*4.95),mano:V()});
+    const b=alta(11-c%2,'recibe',{...equipo(1),x:tx+.94,z:tz-signo*1.22,r:atan2(-1.3,-signo*3.73),mano:V()});
+    baloncesto.push({a,b,tx,tz});
+    for(let i=2;i<n;i++) {
+      const q=i-2,s=q%2?1:-1, radio=w*.119, X=cx+s*w*(c===2?.158:.203)+(c===2?.401:0), Z=cz+signo*(2.35-4.634*Math.floor(q/2)),
+        camino=ruta([[X-radio,Z+.12],[X,Z+1.89],[X+radio,Z],[X,Z-1.73]],{vuelta:true});
+      alta(10+((i+c)%4),'corre',{...equipo(i),ruta:camino,d:az()*camino.total,lado:0,corre:true,v:2.229+.719*az()});
+    }
+  });
+  for(const [x,z] of mesas)
+    pong.push([-1,1].map(s=>alta(s>0?15:14,'ping',{x:x+s*2.151,z,r:-s*PI/2,mano:V()})));
 
-  // coches por la calle y un transporte del campus
-  const autos = [], auto = (c, bus) => { const a = movil(c, bus ? 'camion' : ['sedan', 'suv', 'hatch', 'pickup'][autos.length % 4]); g.add(a); return a; };
-  const ida = ruta(calle), larg = ida.total;
-  [[0x80272b, 6.2, 0, 1], [0xe9e8e2, 6.2, 38, 1], [0x33506f, 6.6, 12, -1], [0x24282c, 6.6, 66, -1], [0xeeeae0, 6.2, 82, 1, 1]].forEach(([c, v, d, sen, bus]) => autos.push({ a: auto(c, bus), v, d, sen }));
-
+  alta(8,'quieto',{x:25.074,z:22.347,r:.32,ropa:0xb67537,pant:0x2d3843});
+  const N=gente.length;
+  const coches=[],via=ruta(calle,{calle:true});
+  for(const [color,v,d,s,tipo] of [[0x80272b,6.2,0,1,'sedan'],[0xe9e8e2,6.2,38,1,'suv'],[0x33506f,6.6,12,-1,'hatch'],
+    [0x24282c,6.6,66,-1,'pickup'],[0xeeeae0,6.2,82,1,'camion']]) {
+    const a=movil(color,tipo);g.add(a);
+    const conductor=alta(d===38||d===66?1:6,'sienta',{auto:true,e:.95,sx:.924});
+    coches.push({a,v,d,s,conductor});
+  }
+  const exterior=gente.length;
+  for(const asiento of cuerpo.alumnos) alta(uno([0,3,4,5,6,7]),'sienta',asiento);
+  const jugadores=personas(g,gente,nivel,exterior);
   // bandera
   const lienzo = document.createElement('canvas'); lienzo.width = 210; lienzo.height = 120; { const x = lienzo.getContext('2d'); ['#006847', '#ffffff', '#ce1126'].forEach((c, i) => { x.fillStyle = c; x.fillRect(i * 70, 0, 70, 120); }); x.fillStyle = '#7a5a2e'; x.beginPath(); x.arc(105, 60, 15, 0, 7); x.fill(); }
   const bt = new T.CanvasTexture(lienzo); bt.colorSpace = T.SRGBColorSpace; const bg = new T.PlaneGeometry(3.2, 1.8, 12, 1).translate(1.6, 0, 0), bandera = new T.Mesh(bg, new T.MeshStandardMaterial({ map: bt, side: T.DoubleSide, roughness: 0.9 })); bandera.position.set(-23.3, 10.3, 21.6); g.add(bandera);
 
-  let sinC = false;
-  return { g, cuantos: N, sinCanchas(x) { sinC = x; },
-    paso(t, alturas, abre) {
-      gente.forEach((p, i) => {
-        if ((p.piso && p.piso < 4 && abre < 0.03) || (sinC && p.t === 'juega')) { for (const k in P) P[k].setMatrixAt(i, cero); sombra.setMatrixAt(i, cero); return; }
-        let x, y, z, r, sw = 0, bob = 0, br = 0, inc = 0;
-        if (p.t === 'camina') { p.r.en(p.d + p.v * t, p.lado, o); x = o.x; z = o.z; r = o.r; y = p.r.y; const f = p.f + t * p.v * 4.6; sw = Math.sin(f) * 0.52; bob = Math.abs(Math.cos(f)) * 0.035; br = -sw * 0.75; }
-        else if (p.t === 'juega') { const w = t * p.a, v = t * p.b; x = p.cx + Math.sin(w + p.f) * (p.w / 2 - 1.1); z = p.cz + Math.sin(v + p.f2) * (p.l / 2 - 2.6); const dx = Math.cos(w + p.f) * p.a * (p.w / 2 - 1.1), dz = Math.cos(v + p.f2) * p.b * (p.l / 2 - 2.6), vel = Math.hypot(dx, dz); r = Math.atan2(dx, dz); y = 0.12; const f = p.f + t * 8.5; sw = Math.sin(f) * Math.min(0.8, 0.2 + vel * 0.2); bob = Math.abs(Math.sin(f)) * 0.07; br = -sw - 0.4; inc = Math.min(0.16, vel * 0.04); p.x = x; p.z = z; }
-        else if (p.t === 'ping') { const f = t * 2.6 + (p.l > 0 ? Math.PI : 0); x = p.x; z = p.z + Math.sin(t * 1.3 + p.m * 2 + p.l) * 0.35; r = p.r; y = 0.1; br = -0.9 - Math.max(0, Math.sin(f)) * 0.7; bob = Math.abs(Math.sin(f)) * 0.03; inc = 0.12; }
-        else { x = p.x; z = p.z; y = p.y; r = p.r + Math.sin(t * 0.35 + p.f) * 0.5; br = Math.max(0, Math.sin(t * 0.8 + p.f)) * -0.7; bob = Math.sin(t * 1.6 + p.f) * 0.008; }
-        if (sinC && !p.piso && tapado(x, z)) { for (const k in P) P[k].setMatrixAt(i, cero); sombra.setMatrixAt(i, cero); return; }
-        y += p.piso ? alturas[p.piso] : 0; const e = p.e; B.makeRotationY(r).multiply(X.makeRotationX(inc)).multiply(X.makeScale(e, e, e)).setPosition(x, y + bob, z);
-        pon('torso', i, 0, 1.13, 0); pon('cabeza', i, 0, 1.6, 0.01); pon('pelo', i, 0, 1.625, -0.012); pon('pi', i, -0.085, 0.86, 0, sw); pon('pd', i, 0.085, 0.86, 0, -sw); pon('bi', i, -0.235, 1.36, 0, br); pon('bd', i, 0.235, 1.36, 0, p.t === 'camina' || p.t === 'juega' ? -br : br * 0.3);
-        if (p.mochila) pon('mochila', i, 0, 1.17, -0.21); else P.mochila.setMatrixAt(i, cero);
-        sombra.setMatrixAt(i, M.makeTranslation(x + 0.12, y + 0.02, z - 0.1));
+  const goma=new T.MeshStandardMaterial({color:0xd46528,roughness:.775});
+  goma.onBeforeCompile=sh=>{
+    sh.vertexShader='varying vec3 disco;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n disco=position;');
+    sh.fragmentShader='varying vec3 disco;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
+      vec3 p=normalize(disco);
+      float k=min(min(abs(p.x),abs(p.y)),abs(abs(p.z)-.59-.21*p.x*p.x));
+      diffuseColor.rgb*=.076+.924*smoothstep(.013,.023,k);
+    `);
+  };
+  const balones=new T.InstancedMesh(new T.SphereGeometry(.121,24,16),goma,baloncesto.length);
+  const pelotas=new T.InstancedMesh(new T.SphereGeometry(.022,12,8),new T.MeshStandardMaterial({color:0xffeed0}),pong.length);
+  for(const m of [balones,pelotas]) {m.frustumCulled=false;m.receiveShadow=true;g.add(m);}
+  const m=new T.Matrix4(), o={}, plano=V(), desde=V(), hasta=V();
+  function vuelo(a,b,u,dt) {
+    plano.lerpVectors(a,b,u);
+    plano.y+=4.905*dt*dt*u*(1-u);
+  }
+  function balon({a,b,tx,tz,k},i) {
+    const sube=a.tiro;
+    desde.copy(a.mano);desde.y+=(-.092+.18*sube);
+    hasta.copy(b.mano);hasta.y-=.038;
+    if(k<2.04) {
+      const bote=abs(k%.68/.34-1);
+      plano.copy(desde);plano.y=.222+(desde.y-.222)*(2*bote-bote*bote);
+    } else if(k<2.48) plano.copy(desde);
+    else if(k<3.51) {
+      const u=(k-2.48)/1.03;
+      desde.lerp(plano.set(a.x+.519*sin(a.r),a.y+2.164*a.e+.241,a.z+.519*cos(a.r)),suave(u,0,.12));
+      vuelo(desde,plano.set(tx,3.15,tz),u,1.03);
+    } else if(k<3.986) {
+      const u=k-3.51;
+      plano.set(tx+.129*u,max(.222,3.15-3.824*u-4.905*u*u),tz+(b.z-tz)*u*.528);
+    } else if(k<4.526) {
+      vuelo(desde.set(tx+.061,.222,tz+(b.z-tz)*.252),hasta,(k-3.986)/.54,.54);
+    } else if(k<4.718) plano.copy(hasta);
+    else vuelo(hasta,desde,(k-4.718)/.722,.722);
+    balones.setMatrixAt(i,m.makeRotationX(k*7.7).setPosition(plano));
+  }
+  function tenis([a,b],j) {
+    const k=a.k, u=k%1;
+    desde.copy(k<1?a.mano:b.mano);
+    hasta.copy(k<1?b.mano:a.mano);
+    const h=desde.y;
+    plano.lerpVectors(desde,hasta,u);
+    const v=u<.692?u/.692:(u-.692)/.308;
+    const dur=u<.692?.502:.224;
+    plano.y=(u<.692?h+(.847-h)*v:.847+(hasta.y-.847)*v)+4.905*dur*dur*v*(1-v);
+    pelotas.setMatrixAt(j,m.makeTranslation(plano.x,plano.y,plano.z));
+  }
+  let sinC=false;
+  return {g,cuantos:N,sinCanchas(si){sinC=si;balones.visible=!si;},noche(si){jugadores.noche(si);},
+    paso(t,alturas,abre,cam) {
+      for(const p of gente) {
+        p.oculto=(p.piso&&p.piso<4&&abre<.03)||(sinC&&p.cancha);
+        if(p.oculto) continue;
+        if(p.ruta) {
+          p.distancia=p.d+p.v*t+(p.corre?0:.222*sin(p.grupo+.533*t));
+          p.ruta.en(p.distancia,p.lado,p,p.radio);
+          p.fase=(p.distancia/p.longitud+p.f)%1;
+        }
+        if(sinC&&!p.piso&&tapado(p.x,p.z)) p.oculto=true;
+        if(p.piso) {p.local??=p.y;p.y=alturas[p.piso]+p.local;}
+      }
+      for(let i=0;i<baloncesto.length;i++) {
+        const equipo=baloncesto[i],{a,b}=equipo,k=equipo.k=(t+1.782*i)%5.44;
+        a.bote=k<2.04?.5+.5*cos(tau*k/.68):1-suave(k,2.04,2.33)+suave(k,5.06,5.44);
+        a.flex=suave(k,2.053,2.227)*(1-suave(k,2.227,2.336));
+        a.tiro=suave(k,2.123,2.48)*(1-suave(k,2.61,3.067));
+        a.salto=max(0,.241-4.905*(k-2.493)**2);
+        b.bote=.173+.728*suave(k,3.953,4.476)*(1-suave(k,4.71,4.93));
+      }
+      pong.forEach(([a,b],i)=>{
+        const k=a.k=(t/.726+i*.74)%2;
+        a.golpe=1-suave(min(k,2-k),0,.51);
+        b.golpe=1-suave(abs(k-1),0,.51);
       });
-      for (const k in P) P[k].instanceMatrix.needsUpdate = true; sombra.instanceMatrix.needsUpdate = true;
-      const eq = canchas.map((_, c) => gente.filter((p) => p.t === 'juega' && p.c === c));
-      eq.forEach((q, c) => { if (sinC) return pel.setMatrixAt(c, cero); const T1 = 1.9 + c * 0.3, n = Math.floor(t / T1), k = t / T1 - n, a = q[(n * 3) % q.length], b = q[(n * 3 + 3) % q.length]; if (!a || !b) return; const r = 0.13; pel.setMatrixAt(c, M.makeScale(r, r, r).setPosition(a.x + (b.x - a.x) * k, 1.2 + Math.sin(k * Math.PI) * 1.7, a.z + (b.z - a.z) * k)); });
-      mesas.forEach(([x, z], m) => { const k = (t * 1.15 + m * 0.4) % 2, u = k < 1 ? k : 2 - k, a = 0.94 + Math.abs(Math.sin(u * Math.PI * 1.5)) * 0.34; pel.setMatrixAt(canchas.length + m, M.makeScale(0.045, 0.045, 0.045).setPosition(x - 1.6 + 3.2 * u, a, z + Math.sin(t * 1.3 + m) * 0.3)); });
-      pel.instanceMatrix.needsUpdate = true;
-      autos.forEach((c) => { const d = (((c.d + c.v * t) % larg) + larg) % larg, q = c.sen > 0 ? d : larg - d; ida.en(q, c.sen > 0 ? 1.25 : -1.5, o); c.a.position.set(o.x, -0.52, o.z); c.a.rotation.y = o.r + (c.sen > 0 ? 0 : Math.PI); for (const w of c.a.userData.ruedas) w.rotation.x = (c.v * t) / 0.33; });
-      const bp = bg.attributes.position; for (let i = 0; i < bp.count; i++) { const x = bp.getX(i); bp.setZ(i, Math.sin(x * 2.1 - t * 4.2) * 0.13 * x * 0.6); } bp.needsUpdate = true; bg.computeVertexNormals();
+      for(const {a,d,v,s,conductor} of coches) {
+        const u=(d+v*t)%via.total;
+        via.en(s>0?u:via.total-u,s>0?1.25:-1.5,o);
+        a.position.set(o.x,-.52,o.z);a.rotation.y=o.r+(s>0?0:PI);
+        for(const w of a.userData.ruedas) w.rotation.x=v*t/a.userData.radio;
+        plano.copy(a.userData.asiento).applyQuaternion(a.quaternion).add(a.position);
+        conductor.x=plano.x;conductor.y=plano.y;conductor.z=plano.z;conductor.r=a.rotation.y;
+        conductor.oculto=cam.position.distanceToSquared(plano)>(nivel===2?30:14)**2;
+      }
+      jugadores.paso(t,cam);
+      if(!sinC) baloncesto.forEach(balon);
+      pong.forEach(tenis);
+      pelotas.instanceMatrix.needsUpdate=balones.instanceMatrix.needsUpdate=true;
+      const bp=bg.attributes.position;
+      for(let i=0;i<bp.count;i++){const x=bp.getX(i);bp.setZ(i,sin(x*2.1-t*4.2)*.078*x);}
+      bp.needsUpdate=true;bg.computeVertexNormals();
     },
-    noche(si) { sombra.material.opacity = si ? 0.1 : 0.24; },
   };
 }

@@ -1,11 +1,8 @@
 // RLR · cielo, sol, reflejos, sombras y acabado de foto. Ricardo López Reyero
 import * as T from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { luz } from './luz.js';
+import { camara } from './camara.js';
+import { salones } from './lote.js';
 const _RLR = 'Ricardo López Reyero';
 
 const vertCielo = /* glsl */`
@@ -148,88 +145,14 @@ const fragCielo = /* glsl */`
   }
 `;
 
-const acabado = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uNoche: { value: 0 }
-  },
-
-  vertexShader: /* glsl */`
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-
-  fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse;
-    uniform float uNoche;
-    varying vec2 vUv;
-
-    float grano(vec2 p) {
-      vec3 q = fract(vec3(p.xyx) * .1031);
-      q += dot(q, q.yzx + 33.33);
-      return fract((q.x + q.y) * q.z);
-    }
-
-    void main() {
-      vec4 texel = texture2D(tDiffuse, vUv);
-      vec3 c = texel.rgb;
-
-      // OutputPass ya entregó valores de pantalla.
-      float lum = dot(c, vec3(.2126, .7152, .0722));
-      float curva = lum * (1.0 - lum) * (lum - .48);
-      c += curva * mix(.135, .085, uNoche);
-
-      vec2 p = (vUv - .5) * 2.0;
-      float radio = dot(p, p);
-      float vineta = smoothstep(.22, 2.05, radio);
-      c *= 1.0 - vineta * mix(.046, .072, uNoche);
-
-      float n = grano(floor(gl_FragCoord.xy)) - .5;
-      c += n * mix(.0048, .0065, uNoche) *
-        (.42 + .58 * sin(clamp(lum, 0.0, 1.0) * 3.14159));
-
-      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
-    }
-  `
-};
-
 export function ambiente({ r, es, cam, nivel, caja }) {
   const alta = nivel === 2;
   const direccion = new T.Vector3(-70, 83, 60).normalize();
-  const dimensiones = r.getSize(new T.Vector2());
-  const w0 = Math.max(1, dimensiones.x);
-  const h0 = Math.max(1, dimensiones.y);
-
   r.outputColorSpace = T.SRGBColorSpace;
-  r.toneMapping = T.ACESFilmicToneMapping;
-  r.shadowMap.enabled = true;
-  r.shadowMap.type = T.PCFShadowMap;
-
-  const sol = new T.DirectionalLight(0xfff1d9, 3.15);
-  sol.position.set(-70, 83, 60);
-  sol.target.position.set(0, 0, 0);
-  sol.castShadow = true;
-
-  const sc = sol.shadow.camera;
-  Object.assign(sc, {
-    left: -95, right: 105,
-    top: 90, bottom: -90,
-    near: 10, far: 320
-  });
-  sc.updateProjectionMatrix();
-
-  const resolucion = alta ? 4096 : 2048;
-  sol.shadow.mapSize.set(resolucion, resolucion);
-  sol.shadow.bias = alta ? -.000105 : -.00016;
-  sol.shadow.normalBias = alta ? .031 : .052;
-  sol.shadow.radius = alta ? 2.1 : 1.65;
-  sol.shadow.intensity = .96;
-
-  const relleno = new T.HemisphereLight(0xc9e0ff, 0xc1ab91, .38);
-  es.add(sol, sol.target, relleno);
+  r.toneMapping = T.NoToneMapping;
+  const sol = new T.DirectionalLight(0xfff3e5, 4.7);
+  sol.position.copy(direccion).multiplyScalar(125);
+  es.add(sol, sol.target);
 
   const geoCielo = new T.SphereGeometry(780, alta ? 48 : 32, alta ? 24 : 16);
 
@@ -252,7 +175,7 @@ export function ambiente({ r, es, cam, nivel, caja }) {
 
     const m = new T.Mesh(geoCielo, mat);
     m.frustumCulled = false;
-    m.renderOrder = -10000;
+    m.renderOrder = 10000;
     m.name = entorno ? 'Cielo PMREM' : 'Atmósfera de Tijuana';
     return m;
   }
@@ -292,137 +215,50 @@ export function ambiente({ r, es, cam, nivel, caja }) {
   r.toneMapping = tonoPrevio;
   r.toneMappingExposure = expPrevia;
 
-  const niebla = new T.FogExp2(0xd9e0e3, .00083);
+  const niebla = new T.FogExp2(0xd9e0e3,.00135);
   es.fog = niebla;
-
-  let composer, ao, bloom, final;
-  let nocturna = false;
-
-  if (alta) {
-    const rt = new T.WebGLRenderTarget(w0, h0, {
-      type: T.HalfFloatType,
-      format: T.RGBAFormat,
-      depthBuffer: true,
-      stencilBuffer: false,
-      samples: 4
-    });
-    rt.texture.name = 'Campus HDR MSAA';
-
-    composer = new EffectComposer(r, rt);
-    composer.setPixelRatio(r.getPixelRatio());
-    composer.setSize(w0, h0);
-    composer.addPass(new RenderPass(es, cam));
-
-    ao = new GTAOPass(es, cam, w0, h0);
-    ao.output = GTAOPass.OUTPUT.Default;
-    ao.blendIntensity = .56;
-
-    ao.updateGtaoMaterial({
-      radius: 1.95,
-      distanceExponent: 1.65,
-      thickness: .52,
-      scale: 1.0,
-      samples: 16,
-      distanceFallOff: 1.0,
-      screenSpaceRadius: false
-    });
-
-    ao.updatePdMaterial({
-      lumaPhi: 8,
-      depthPhi: 1.6,
-      normalPhi: 3.0,
-      radius: 5,
-      radiusExponent: 1.0,
-      rings: 2,
-      samples: 12
-    });
-
-    // El pase de normales conserva instancias y omite vidrio y cielo.
-    const dibujaAO = ao.render.bind(ao);
-    const ocultos = [];
-
-    ao.render = function (...args) {
-      ocultos.length = 0;
-      es.traverseVisible(o => {
-        if (!o.isMesh) return;
-        const mat = o.material;
-        const transparente = Array.isArray(mat)
-          ? mat.every(m => m.transparent || !m.depthWrite)
-          : mat && (mat.transparent || !mat.depthWrite);
-
-        if (o === cielo || transparente || o.userData.sinAO) {
-          ocultos.push(o);
-        }
-      });
-
-      for (const o of ocultos) o.visible = false;
-      try {
-        dibujaAO(...args);
-      } finally {
-        for (const o of ocultos) o.visible = true;
-      }
-    };
-
-    composer.addPass(ao);
-
-    bloom = new UnrealBloomPass(new T.Vector2(w0, h0), .075, .32, 1.45);
-    composer.addPass(bloom);
-    composer.addPass(new OutputPass());
-
-    final = new ShaderPass(acabado);
-    final.material.toneMapped = false;
-    composer.addPass(final);
+  const foto = camara(r, es, cam, alta, direccion);
+  let nocturna = false, ilumina, partes, anterior, detalle, pausa = false, transicion = false;
+  function prepara(datos) {
+    partes = datos;
+    detalle = salones(partes.pisos);
+    ilumina = luz(r,es,alta,{...partes,cielo},direccion);
+    foto.compila();
   }
-
   function sombra(si) {
-    sol.castShadow = !!si;
-    sol.shadow.needsUpdate = true;
     r.shadowMap.needsUpdate = true;
   }
-
   function noche(si) {
     nocturna = !!si;
-    cielo.material.uniforms.uNoche.value = nocturna ? 1 : 0;
+    cielo.material.uniforms.uNoche.value = Number(nocturna);
     es.environment = nocturna ? envNoche.texture : envDia.texture;
-    es.environmentIntensity = nocturna ? .85 : .62;
-
-    sol.color.setHex(nocturna ? 0xb2ceff : 0xfff1df);
-    sol.intensity = nocturna ? .2 : 4.0;
-
-    relleno.color.setHex(nocturna ? 0x7799ce : 0xc9e0ff);
-    relleno.groundColor.setHex(nocturna ? 0x584c50 : 0xc1ab91);
-    relleno.intensity = nocturna ? .16 : .18;
-
-    niebla.color.setHex(nocturna ? 0x262a38 : 0xc3cfdb);
-    niebla.density = nocturna ? .0016 : .0017;
-    r.toneMappingExposure = nocturna ? 1.35 : .82;
-
-    if (alta) {
-      bloom.strength = nocturna ? .34 : .075;
-      bloom.radius = nocturna ? .46 : .32;
-      bloom.threshold = nocturna ? 1.1 : 1.45;
-      ao.blendIntensity = nocturna ? .40 : .56;
-      final.uniforms.uNoche.value = nocturna ? 1 : 0;
-    }
-
-    sol.shadow.needsUpdate = true;
-    r.shadowMap.needsUpdate = true;
+    es.environmentIntensity = nocturna ? .84 : .65;
+    sol.color.setHex(nocturna ? 0xabbfeb : 0xfff4e6);
+    sol.intensity = nocturna ? .105 : 4.7;
+    niebla.color.setHex(nocturna ? 0x242533 : 0xced5dd);
+    niebla.density = nocturna ? .0019 : .00123;
+    sombra(true);
   }
-
-  function tam(w, h) {
-    if (!composer) return;
-    composer.setPixelRatio(r.getPixelRatio());
-    composer.setSize(Math.max(1, w), Math.max(1, h));
-  }
-
-  function render() {
+  function render(quieta=false, abre=0, meta=0) {
     cam.getWorldPosition(cielo.position);
-    if (composer) composer.render();
-    else r.render(es, cam);
+    detalle(cam, r.domElement.height);
+    const cambia = r.shadowMap.needsUpdate;
+    const textura = partes.canchas.material.map;
+    const reinicia = cambia || textura !== anterior || pausa!==quieta;
+    r.shadowMap.needsUpdate = false;
+    anterior = textura;
+    pausa = quieta;
+    const limpiar = r.autoClear, cuenta = r.info.autoReset;
+    if (cuenta) r.info.reset();
+    r.info.autoReset = r.autoClear = false;
+    const pendientes = ilumina(cambia,!quieta || reinicia,nocturna,quieta ? foto.fase() : 0,abre,meta);
+    const seguir = foto.render(quieta,nocturna,reinicia || pendientes || transicion);
+    transicion = pendientes;
+    r.autoClear = limpiar;
+    r.info.autoReset = cuenta;
+    return pendientes || seguir;
   }
-
   noche(false);
-  tam(w0, h0);
-
-  return { sol, noche, tam, render, sombra };
+  foto.tam();
+  return { sol, noche, tam:foto.tam, render, sombra, prepara };
 }
