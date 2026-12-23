@@ -151,3 +151,9 @@ textarea{display:block;width:100%;min-height:92px;padding:13px 15px;border:1.5px
 
 #casos tbody th { min-width: 15rem; }
 @media (max-width: 640px) { #casos tbody th { min-width: 9rem; } }
+
+/* RLR · dos ritmos lado a lado · Ricardo López Reyero */
+.lado{width:100%;border-collapse:collapse}.lado th,.lado td{text-align:left;vertical-align:top;padding:13px 20px 13px 0;border-bottom:1px solid var(--linea);font-size:1rem;font-weight:400}.lado thead th{border-bottom:2px solid var(--tinta);color:var(--tinta);font-weight:700;font-size:1.06rem}.lado tbody th{font-weight:600;color:var(--tinta);width:36%}.lado td b{color:var(--barro);font-size:1.18em;font-variant-numeric:tabular-nums}
+.ritmos{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 6px}.ritmos button{display:flex;gap:12px;align-items:baseline;padding:11px 20px;border:1px solid var(--linea);border-radius:999px;background:none;color:var(--tinta);font-weight:600;cursor:pointer}.ritmos b{font-variant-numeric:tabular-nums}.ritmos button:hover{border-color:var(--tinta)}.ritmos button[aria-checked=true]{background:var(--tinta);border-color:var(--tinta);color:#fff}
+.tres.cuentas b{font-size:clamp(2.6rem,5.2vw,4.3rem)}
+@media(max-width:700px){.lado th,.lado td{padding:10px 10px 10px 0;font-size:.93rem}.lado tbody th{width:34%}}

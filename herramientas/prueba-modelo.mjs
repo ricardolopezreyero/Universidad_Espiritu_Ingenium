@@ -1,5 +1,5 @@
 // RLR · npm run prueba — revisa el modelo con un caso inventado y, si está en esta máquina, con el expediente
-import { arranque, credito, corrida, metaPara, cupo, mensualidad, tir, fondo, cajones, cohortes, sostiene } from '../src/modelo.js';
+import { arranque, credito, corrida, metaPara, cupo, mensualidad, tir, fondo, cajones, cohortes, sostiene, ritmo, permanencia, curva, caso } from '../src/modelo.js';
 import { existsSync, readFileSync } from 'node:fs';
 import assert from 'node:assert';
 assert(Math.abs(mensualidad(1e6, 0.12, 1) - 88848.79) < 0.01);
@@ -45,5 +45,16 @@ for (const n of [300, 1000, 2000, 4000]) {
 assert(fondo(S, T, 2000).tirOperacion > fondo(S, T, 1000).tirOperacion && fondo(S, { ...T, honorario: 0.01 }, 2000).tirOperacion > fondo(S, T, 2000).tirOperacion && fondo(S, { ...T, sabado: 300 }, 2000).tirOperacion > fondo(S, T, 2000).tirOperacion);
 const cj = cajones(600, 1000, S.cupo); assert.equal(cj.fijos, 1 + 8 + 15); assert.equal(cj.porTurno, 24 + 100); assert(cj.alcanza(124) === 600);
 assert.equal(Math.round(sostiene(2000, 1)), 600); assert.deepEqual(cohortes([300, 300], 1), [300, 600]); assert(Math.abs(cohortes(Array(8).fill(sostiene(2000, 0.85)), 0.85, 10, [1 / 3, 1 / 3, 1 / 3])[7] - 2000) < 2);
-if (existsSync('privado/datos.json')) { const { trato: t } = JSON.parse(readFileSync('privado/datos.json')), x = cohortes([...t.nuevos, 750, 750], 0.85); console.log('cohortes con 85 %:', x.join(', '), '· para sostener', Math.round(sostiene(t.metaNuevos, 0.85))); x.forEach((n, i) => assert(n >= t.pico[i] * t.metaNuevos * 0.97, 'los nuevos sí alcanzan para la ruta, año ' + (i + 1))); }
+// RLR · el abandono del primer año: con la misma retención todos los años no cambia nada, y con más abandono al inicio hacen falta más nuevos
+assert.deepEqual(cohortes([300, 300], 0.85, 10, undefined, 0.85), cohortes([300, 300], 0.85)); assert(Math.abs(permanencia(1) - 10 / 3) < 1e-9 && permanencia(0.9, 10, 0.75) < permanencia(0.85) && sostiene(2000, 0.9, 10, 0.75) > sostiene(2000, 0.85));
+{ const r = ritmo([300, 300, 300], 0.9, 10, undefined, 0.75); r.forEach((x) => assert(x.prom <= x.pico + 1e-9 && x.fin <= x.pico + 1e-9 && x.prom > 0)); assert(r[2].fin > r[1].fin && r[1].fin > r[0].fin);
+  // quien inscribe justo lo que sostiene la meta, llega a la meta y ahí se queda
+  const m = sostiene(1500, 0.9, 10, 0.75), z = ritmo([m], 0.9, 10, [1 / 3, 1 / 3, 1 / 3], 0.75, 8); assert(Math.abs(z[7].fin - 1500) < 2);
+  const c = curva({ meta: 1500, nuevos: [400, 500, 600] }, { sigue: 0.9, sigue1: 0.75 }); assert.equal(c.rampa.length, 10); c.rampa.forEach((x, i) => assert(x <= c.pico[i] + 1e-9 && c.pico[i] <= 1 && (i === 0 || x >= c.rampa[i - 1] - 0.02), 'la curva no pasa del cupo ni se cae')); assert(c.rampa[9] > 0.97); }
+// el IVA de la compra solo encarece la compra
+{ const T2 = { ...T, sigue: 0.9, sigue1: 0.75, escenarios: { meta: { meta: 2000, nuevos: [550, 750, 900] }, prudente: { meta: 1400, nuevos: [350, 450, 550] } } }, a0 = caso(S, T2, 'meta'), a1 = caso(S, T2, 'meta', { ivaCompra: 0.1 }), p0 = caso(S, T2, 'prudente');
+  assert(Math.abs(a1.compra - a0.compra - a0.c.precio * 0.1) < 1 && Math.abs(a1.puesto - a0.puesto) < 1 && a1.tirPropiedad < a0.tirPropiedad); assert(p0.tirOperacion < a0.tirOperacion && p0.total < a0.total && p0.filas[9].alumnos === 1400 && a0.filas[9].alumnos === 2000);
+  assert.equal(caso(S, T2, 'meta', { meta: 1000 }).filas[9].alumnos, 1000); }
+if (existsSync('privado/datos.json')) { const { supuestos: s0, trato: t } = JSON.parse(readFileSync('privado/datos.json'));
+  for (const k of Object.keys(t.escenarios)) { const q = caso(s0, t, k), e = t.escenarios[k]; console.log(k, '· estudiantes promedio por año:', q.filas.map((f) => f.alumnos).join(', '), '· nuevos para sostener', Math.round(q.curva.mantiene)); assert(q.filas[9].alumnos === e.meta && q.filas.every((f) => f.pico <= e.meta), 'cada ritmo llega a su meta sin pasar del cupo'); assert(e.nuevos[2] <= q.curva.mantiene * 1.25, 'el tercer año no pide mucho más de lo que sostiene la meta'); } }
 console.log('modelo ✓');

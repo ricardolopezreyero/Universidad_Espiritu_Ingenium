@@ -1,5 +1,5 @@
 // RLR · Proyecto 1: pide el expediente con el Login de la casa y arma la hoja. Ricardo López Reyero
-import { credito, corrida, metaPara, cupo } from './modelo.js';
+import { credito, corrida, metaPara, cupo, sostiene } from './modelo.js';
 import { $, $$, entrar, fotos } from './acceso.js';
 import { tresd, zonas } from './tresd.js';
 const _RLR = 'Ricardo López Reyero', _k = 'EYE', _rev = 181218; // RLR
@@ -41,10 +41,10 @@ function calcula() {
   $('#lectura').textContent = ti < S.tasa ? `Con ${n0(S.meta)} estudiantes el inversionista gana menos que la tasa del crédito (${pct(S.tasa)}). No le conviene.` : ti < 0.2 ? `Con ${n0(S.meta)} estudiantes gana algo más que la tasa del crédito, poco para el riesgo que toma. ${m20 ? `Con ${n0(m20)} pasa de 20 % al año.` : 'Con estos supuestos no llega a 20 % al año.'}` : `Con ${n0(S.meta)} estudiantes el inversionista pasa de 20 % al año. Aquí ya hay algo que presentarle.`;
   const l = r.arranque.lineas, F = (t, v, x = '') => `<tr class="${x}"><th>${t}</th><td>$${mil(v)} M</td></tr>`, extra = r.capital - r.compra;
   $('#capital').innerHTML = `<tr class="sub"><th colspan="2">Antes de abrir</th></tr>` + F('Instalaciones: adecuar el primer piso y arreglar lo exterior', l.instalaciones) + F('Equipamiento: salones, cómputo, laboratorios y biblioteca', l.equipamiento) + F(`Marketing: ${n0(r.arranque.prospectos)} interesados para inscribir a ${n0(r.arranque.primeros)}`, l.marketing) + F(`Equipo humano durante ${S.mesesPrevios} meses`, l.equipoHumano) + F('Permisos, planes de estudio y abogados', l.permisos) + F(`Imprevistos, ${pct(S.imprevistos)}`, l.imprevistos) + F(`Crédito de ${S.mesesPrevios} meses sin estudiantes`, l.creditoPrevio) + F('Para abrir', r.arranque.total, 'total') + `<tr class="sub"><th colspan="2">Ya abiertos</th></tr>` + F('Capital de trabajo hasta sostenerse solo', r.trabajo) + (r.creceConCapital > 1 ? F('Crecer: siguiente piso y obra nueva', r.creceConCapital) : '') + F('Dinero para echar a andar, aparte de la compra', extra, 'total');
-  $('#compra').textContent = `Además está la compra: $${mil(r.c.enganche)} M de enganche y $${mil(r.c.precio * S.cierre)} M de impuestos y gastos. En total, $${mil(r.capital)} millones MXN.`;
+  $('#compra').textContent = `Además está la compra: $${mil(r.c.enganche)} M de enganche y $${mil(r.c.precio * (S.cierre + (S.ivaCompra || 0)))} M de impuestos, IVA de la construcción y gastos. En total, $${mil(r.capital)} millones MXN.`;
   $('#extraM').textContent = '$' + mil(extra, 0) + ' millones MXN';
-  const nuevos = Math.round(S.meta * 0.28 / 10) * 10;
-  $('#admisiones').textContent = `Para llegar a ${n0(S.meta)} estudiantes en cinco años hay que inscribir a unos ${n0(S.meta * 0.2)} el primer año y a unos ${n0(nuevos)} por año después, si 15 % se da de baja cada año. Con ${pct(S.conversion, 1)} de conversión son ${n0(nuevos / S.conversion)} interesados al año, cerca de ${n0(nuevos / S.conversion / 365)} por día. Es el cuello de botella del proyecto y es justo la parte que pone Ricardo.`;
+  const nuevos = Math.round(sostiene(S.meta, 0.9, 10, 0.75) / 10) * 10;
+  $('#admisiones').textContent = `Para llegar a ${n0(S.meta)} estudiantes en cinco años hay que inscribir a unos ${n0(S.meta * 0.2)} el primer año y a unos ${n0(nuevos)} por año después, si de cada 100 que entran 75 pasan a segundo año y luego siguen 90 de cada 100. Con ${pct(S.conversion, 1)} de conversión son ${n0(nuevos / S.conversion)} interesados al año, cerca de ${n0(nuevos / S.conversion / 365)} por día. Es el cuello de botella del proyecto y es justo la parte que pone Ricardo.`;
 }
 function flujo(r) {
   const W = Math.max(320, Math.min(760, $('#flujo').clientWidth || 640)), H = 250, corto = W < 520, m = Math.max(...r.filas.map((f) => Math.abs(f.flujo))), up = Math.max(0, ...r.filas.map((f) => f.flujo)), dn = Math.max(0, ...r.filas.map((f) => -f.flujo)), esc = (H - 78) / (up + dn || 1), y0 = 26 + up * esc, bw = W / 10;

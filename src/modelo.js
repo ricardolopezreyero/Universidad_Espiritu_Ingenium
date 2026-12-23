@@ -63,7 +63,7 @@ export function arranque(s, meta) {
 
 // RLR · corrida a 10 años para un solo inversionista. Al llegar a la meta, el margen es el que pide el supuesto.
 export function corrida(s, meta) {
-  const c = credito(s), a = arranque(s, meta), anios = 10, filas = [], compra = c.enganche + c.precio * s.cierre;
+  const c = credito(s), a = arranque(s, meta), anios = 10, filas = [], compra = c.enganche + c.precio * (s.cierre + (s.ivaCompra || 0));
   const inicial = compra + a.total;
   let saldo = c.prestamo; const i = s.tasa / 12;
   const paga = () => { if (saldo < 0.5) return 0; const x = Math.min(c.pago, saldo * (1 + i)); saldo = saldo * (1 + i) - x; return x; };
@@ -99,8 +99,8 @@ export function metaPara(s, objetivo) {
 // Orden: gastos y sueldo → honorarios de los dos fundadores → impuestos → obra → fondo de tecnología → pago preferente de la propiedad → devolución a la operación (con un adelanto a los fundadores) → porcentajes.
 export function fondo(s, t, meta) {
   // lo que se cobra sale del promedio del año; los pisos y los cajones, del mes con más estudiantes
-  const rampa = (y) => (t.rampa || RAMPA)[Math.min(y - 1, 4)], pico = (y) => Math.max(rampa(y), (t.pico || t.rampa || RAMPA)[Math.min(y - 1, 4)]);
-  const c = credito(s), a = arranque(s, meta), compra = c.precio * (1 + s.cierre), P = t.partes, previo = s.mesesPrevios / 12;
+  const de = (a, y) => a[Math.min(y - 1, a.length - 1)], rampa = (y) => de(t.rampa || RAMPA, y), pico = (y) => Math.max(rampa(y), de(t.pico || t.rampa || RAMPA, y));
+  const c = credito(s), a = arranque(s, meta), compra = c.precio * (1 + s.cierre + (s.ivaCompra || 0)), P = t.partes, previo = s.mesesPrevios / 12;
   const ob = (y) => obra(s, meta * pico(y)), pide = (y) => { const o = ob(y); return cajones(meta * pico(y), s.pisoM2 * o.pisos + o.nuevaM2, s.cupo).porTurno; };
   const l = { ...a.lineas }; delete l.creditoPrevio; delete l.imprevistos;
   const nuevos1 = t.nuevos ? Math.round((t.nuevos[0] * meta) / (t.metaNuevos || meta)) : a.primeros; l.marketing = (nuevos1 / s.conversion) * s.costoProspecto + s.marca;
@@ -145,9 +145,28 @@ export function cajones(alumnos, m2, k, porSalon = 40) {
   return { salones, fijos, porTurno: fijos + Math.ceil(alumnos / k.turnos / 3), todos: fijos + Math.ceil(alumnos / 3), alcanza: (hay) => Math.max(0, Math.floor((hay - fijos) * 3 * k.turnos)) };
 }
 
-// RLR · estudiantes al cierre de cada año si entran tantos nuevos, si sigue tal parte cada año y si la carrera dura tantos cuatrimestres. «sostiene» dice cuántos nuevos al año mantienen una meta.
-export function cohortes(nuevos, sigue, dura = 10, entradas = [5 / 11, 3 / 11, 3 / 11]) {
-  const q = sigue ** (1 / 3); let g = [];
-  return nuevos.map((n) => { for (const e of entradas) { g = g.map(([x, k]) => [x * q, k + 1]).filter(([, k]) => k < dura); g.push([n * e, 0]); } return Math.round(g.reduce((a, [x]) => a + x, 0)); });
+// RLR · estudiantes de cada año si entran tantos nuevos. «sigue1» es la parte que pasa del primer año al segundo y «sigue» la que sigue cada año después; la carrera dura «dura» cuatrimestres.
+// Da el promedio del año (lo que se cobra), el mes con más gente (pisos y cajones) y el cierre.
+export function ritmo(nuevos, sigue, dura = 10, entradas = [5 / 11, 3 / 11, 3 / 11], sigue1 = sigue, anios = nuevos.length) {
+  const q1 = sigue1 ** (1 / 3), q = sigue ** (1 / 3); let g = []; const out = [];
+  for (let y = 0; y < anios; y++) {
+    const n = nuevos[Math.min(y, nuevos.length - 1)], t = [];
+    for (const e of entradas) { g = g.map(([x, k]) => [x * (k < 3 ? q1 : q), k + 1]).filter(([, k]) => k < dura); g.push([n * e, 0]); t.push(g.reduce((a, [x]) => a + x, 0)); }
+    out.push({ prom: t.reduce((a, b) => a + b, 0) / t.length, pico: Math.max(...t), fin: t[t.length - 1] });
+  }
+  return out;
 }
-export const sostiene = (meta, sigue, dura = 10) => { let s = 0; for (let k = 0; k < dura; k++) s += sigue ** (k / 3); return (meta / s) * 3; };
+export const cohortes = (nuevos, sigue, dura = 10, entradas, sigue1) => ritmo(nuevos, sigue, dura, entradas, sigue1).map((x) => Math.round(x.fin));
+// cuántos nuevos al año sostienen una meta, y cuántos años-estudiante deja cada inscrito
+export const permanencia = (sigue, dura = 10, sigue1 = sigue) => { let s = 0, x = 1; for (let k = 0; k < dura; k++) { s += x; x *= (k < 3 ? sigue1 : sigue) ** (1 / 3); } return s / 3; };
+export const sostiene = (meta, sigue, dura = 10, sigue1 = sigue) => meta / permanencia(sigue, dura, sigue1);
+// RLR · la curva de un escenario: los primeros años con sus inscritos y después los que hagan falta para sostener la meta, sin pasar del cupo
+export function curva(e, t, anios = 10) {
+  const d = t.dura || 10, man = sostiene(e.meta, t.sigue, d, t.sigue1), nuevos = [...e.nuevos, man], r = ritmo(nuevos, t.sigue, d, undefined, t.sigue1, anios), tope = (x) => Math.min(1, x / e.meta);
+  return { meta: e.meta, nuevos: e.nuevos, metaNuevos: e.meta, mantiene: man, rampa: r.map((x) => tope(x.prom)), pico: r.map((x) => tope(x.pico)), fin: r.map((x) => Math.round(Math.min(e.meta, x.fin))) };
+}
+// RLR · el fideicomiso para un escenario; «o» cambia cualquier supuesto y, si trae «meta», los inscritos se mueven en la misma proporción, salvo que también traiga «nuevos»
+export function caso(s, t, cual = 'meta', o = {}) {
+  const y = { ...s, ...t, ...o }, e = t.escenarios[cual], meta = o.meta ?? e.meta, c = curva({ meta, nuevos: o.nuevos || e.nuevos.map((n) => (n * meta) / e.meta) }, y);
+  return Object.assign(fondo(y, { ...y, ...c }, meta), { curva: c });
+}
