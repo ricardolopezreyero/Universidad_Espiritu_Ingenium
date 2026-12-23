@@ -1,0 +1,11 @@
+/* RLR · Proyecto 2 — Ricardo López Reyero */
+#m2{height:clamp(420px,58vw,680px);border-radius:12px;background:#0c2a3b;z-index:0;font:inherit}
+.m2-b{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.m2-b button{min-height:44px;padding:9px 16px;border:1px solid var(--linea);border-radius:8px;background:#fff;color:var(--tinta);font-weight:600}.m2-b button[aria-pressed=true]{background:var(--tinta);border-color:var(--tinta);color:#fff}
+.m2-j{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px}.m2-j input{width:20px;height:20px;accent-color:var(--barro)}
+#ficha{max-width:66ch}#ficha h3{margin-top:.6em;font-size:1.25rem}#ficha p{margin-bottom:.4em}
+.num{display:grid!important;place-items:center;border-radius:50%;background:#fff;border:3px solid var(--vidrio);color:var(--tinta);font:700 16px/1 "Hanken Grotesk",sans-serif}.num.uno{background:var(--sol);border-color:var(--tinta)}
+.leaflet-tooltip.et{border:0;border-radius:5px;padding:4px 9px;color:var(--tinta);font:600 14px/1.3 "Hanken Grotesk",sans-serif}.leaflet-tooltip.zona{background:rgba(13,43,62,.88);color:#fff;text-align:center;box-shadow:none}
+.ir{padding:6px 0;border:0;background:none;color:var(--vidrio);font-weight:600;text-align:left;text-decoration:underline;text-underline-offset:3px}
+#filas .gana th,#filas .gana td{background:#fdf0d2}#filas [data-n]{font-weight:700;font-size:1.15rem}#filas .gana th{padding-left:12px!important}
+@media(max-width:700px){#m2{height:430px}.leaflet-tooltip.zona{font-size:12px;padding:3px 6px}#comparacion .radios th,#comparacion .radios td{white-space:normal!important}}
+.corta{max-width:620px}.corta td{border:0!important;white-space:nowrap}.leaflet-container .leaflet-control-attribution{font-size:12px}

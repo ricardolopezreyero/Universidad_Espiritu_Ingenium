@@ -38,6 +38,8 @@ export default {
       if (url.pathname === '/api/sociedad') return a.rol === 'todo' ? sirve(await K.get('sociedad', 'json')) : json({ error: 'sin acceso', ir: '/proyecto-1/borrador/' }, 403);
       // RLR · la decisión es solo para los correos de su propia lista, no para todo el rol «todo»
       if (url.pathname === '/api/decision') return dueno ? sirve(dec) : json({ error: 'sin acceso', ir: a.rol === 'todo' ? '/proyecto-1/' : '/proyecto-1/borrador/' }, 403);
+      // RLR · el Proyecto 2 lo ven los mismos correos que la decisión
+      if (url.pathname === '/api/proyecto-2') return dueno ? sirve(await K.get('proyecto-2', 'json')) : json({ error: 'sin acceso', correo: a.correo }, 403);
       if (url.pathname === '/api/poblacion') return sirve(await K.get('poblacion', 'json'));
       // RLR · la ruta: los hitos cumplidos se comparten entre todos los que tienen acceso
       if (url.pathname === '/api/ruta') { const l = await K.list({ prefix: 'hito:' }); return sirve({ ...(await K.get('ruta', 'json')), hechos: Object.fromEntries(l.keys.map((k) => [k.name.slice(5), k.metadata])) }); }
@@ -57,7 +59,7 @@ export default {
       return f ? new Response(f, { headers: { 'content-type': 'image/jpeg', ...priv } }) : json({ error: 'no existe' }, 404);
     }
     const res = await env.ASSETS.fetch(req);
-    if (!url.pathname.startsWith('/proyecto-1')) return res;
+    if (!/^\/proyecto-[12]/.test(url.pathname)) return res;
     const h = new Headers(res.headers); for (const k in priv) h.set(k, priv[k]);
     return new Response(res.body, { status: res.status, headers: h });
   },
